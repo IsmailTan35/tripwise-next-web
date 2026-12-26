@@ -50,9 +50,10 @@ function OccupancyBars({ rows, showCompany }: { rows: RouteOccupancyRow[]; showC
             <li
               key={`${row.routeId}`}
               title={`${row.routeName}: ${row.soldSeats}/${row.totalSeats} koltuk, ${row.tripCount} sefer, ${formatMoney(row.revenue)}`}
-              className="grid grid-cols-[minmax(0,11rem)_1fr_3.5rem] items-center gap-3 text-sm"
+              className="grid grid-cols-[1fr_3.5rem] items-center gap-x-3 gap-y-1 text-sm sm:grid-cols-[11rem_1fr_3.5rem]"
             >
-              <span className="min-w-0">
+              {/* Dar ekranda ad çubuğun üstüne geçer ki çubuğa yer kalsın. */}
+              <span className="col-span-2 min-w-0 sm:col-span-1">
                 <span className="block truncate font-semibold">{row.routeName}</span>
                 <span className="block truncate font-mono text-xs text-muted">
                   {row.routeCode}
@@ -75,9 +76,9 @@ function OccupancyBars({ rows, showCompany }: { rows: RouteOccupancyRow[]; showC
       </ul>
       <div
         aria-hidden="true"
-        className="mt-2 grid grid-cols-[minmax(0,11rem)_1fr_3.5rem] gap-3 font-mono text-[0.7rem] text-muted"
+        className="mt-2 grid grid-cols-[1fr_3.5rem] gap-3 font-mono text-[0.7rem] text-muted sm:grid-cols-[11rem_1fr_3.5rem]"
       >
-        <span />
+        <span className="hidden sm:block" />
         <span className="flex justify-between border-t border-line pt-1">
           <span>%0</span>
           <span>%50</span>

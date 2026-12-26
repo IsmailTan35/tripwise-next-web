@@ -93,3 +93,35 @@ export function formatIsoDay(isoDay: string): string {
 export function isIsoDay(value: string | null | undefined): value is string {
   return !!value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
 }
+
+const percentFormat = new Intl.NumberFormat(LOCALE, { style: "percent", maximumFractionDigits: 1 });
+
+/** 0.425 -> "%42,5" */
+export function formatPercent(ratio: number): string {
+  return percentFormat.format(ratio);
+}
+
+/** "27 Ara 21:30" */
+export function formatShortDateTime(iso: string): string {
+  return `${formatShortDay(iso)} ${formatTime(iso)}`;
+}
+
+/**
+ * Türkiye 2016'dan beri yaz saati uygulamaz; Europe/Istanbul sabit UTC+3'tür.
+ * `datetime-local` alanı saat dilimi taşımadığı için dönüşüm bu sabitle yapılır
+ * (tarayıcının saat diliminden bağımsız).
+ */
+const ISTANBUL_OFFSET = "+03:00";
+const ISTANBUL_OFFSET_MS = 3 * 60 * 60 * 1000;
+
+/** UTC ISO -> `datetime-local` değeri (İstanbul saati): "2026-12-27T21:30". */
+export function toIstanbulInput(iso: string): string {
+  return new Date(Date.parse(iso) + ISTANBUL_OFFSET_MS).toISOString().slice(0, 16);
+}
+
+/** `datetime-local` değeri (İstanbul saati) -> UTC ISO; değer bozuksa null. */
+export function fromIstanbulInput(value: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
+  const time = Date.parse(`${value}:00${ISTANBUL_OFFSET}`);
+  return Number.isNaN(time) ? null : new Date(time).toISOString();
+}

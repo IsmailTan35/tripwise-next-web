@@ -6,18 +6,21 @@
  * Bu katmanın üstlendikleri:
  *  - temel adres (NEXT_PUBLIC_API_URL) ve sorgu dizesi kurma,
  *  - `Authorization: Bearer <jwt>` başlığı,
- *  - 401'de yenileme belirteciyle oturumu yenileyip isteği BİR kez yeniden deneme,
+ *  - süresi dolan erişim belirtecini yenileme; 401'de BİR kez yenileyip isteği yeniden deneme
+ *    (eşzamanlı isteklerde ve sekmeler arasında tek yenileme çağrısı),
  *  - ProblemDetails gövdelerini ve ağ hatalarını tek tipe (ApiError) çevirme,
  *  - `Idempotency-Key` başlığı,
  *  - NEXT_PUBLIC_API_MOCK=1 iken isteği sahte katmana yönlendirme (sayfalar farkı bilmez).
  */
 
+import type { AuthResponse } from "./auth";
 import { ApiError, errorFromResponse, isAbortError } from "./errors";
 import { setReachability } from "./reachability";
 import {
   clearTokens,
   getAccessToken,
   getRefreshToken,
+  hasFreshAccessToken,
   notifySessionLost,
   setTokens,
 } from "./tokens";
@@ -94,33 +97,58 @@ async function send(path: string, options: RequestOptions, token: string | null)
   }
 }
 
-/** Aynı anda gelen birden çok 401 tek bir yenileme isteğini paylaşır. */
-let refreshInFlight: Promise<boolean> | null = null;
+/** Aynı sekmede eşzamanlı yenileme istekleri tek bir çağrıyı paylaşır. */
+let refreshInFlight: Promise<AuthResponse | null> | null = null;
+
+const REFRESH_LOCK = "tripwise-auth-refresh";
 
 /**
- * Yenileme belirteciyle yeni erişim belirteci alır. Başarılıysa true döner.
- * Belirteç reddedilirse (401/400) oturum düşürülür; ağ hatasında belirteç
- * korunur ki API geri gelince oturum sürsün.
+ * Sekmeler arası kilit. Yenileme belirteci tek kullanımlıktır ve localStorage
+ * üzerinden tüm sekmelerce paylaşılır; iki sekme aynı belirteci aynı anda
+ * kullanırsa API ikincisini çalınmış belirteç sayıp kullanıcının TÜM
+ * oturumlarını kapatır. Web Locks kilidi yenilemeleri sıraya dizer; sırası
+ * gelen sekme depodaki GÜNCEL belirteci okur. Kilit desteği yoksa (eski
+ * tarayıcı, güvensiz köken) yalnızca sekme içi tekilleştirme kalır.
  */
-export function refreshSession(): Promise<boolean> {
-  refreshInFlight ??= (async () => {
-    const refreshToken = getRefreshToken();
-    if (!refreshToken) return false;
-    let res: Response;
-    try {
-      res = await send("/api/auth/refresh", { method: "POST", body: { refreshToken } }, null);
-    } catch {
-      return false;
-    }
-    if (!res.ok) {
-      clearTokens();
-      notifySessionLost();
-      return false;
-    }
-    const tokens = (await res.json()) as { accessToken: string; refreshToken: string };
-    setTokens(tokens);
-    return true;
-  })().finally(() => {
+function withRefreshLock<T>(task: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+  // lib.dom tipi geri dönüşü Promise<Promise<T>> çıkarır; çalışma anında düzleşir.
+  return locks ? (locks.request(REFRESH_LOCK, task) as Promise<T>) : task();
+}
+
+async function rotateTokens(): Promise<AuthResponse | null> {
+  // Kilidi aldıktan SONRA okunur: beklerken başka bir sekme belirteci değiştirmiş olabilir.
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) return null;
+  let res: Response;
+  try {
+    res = await send("/api/auth/refresh", { method: "POST", body: { refreshToken } }, null);
+  } catch {
+    return null;
+  }
+  if (res.status === 400 || res.status === 401) {
+    // Belirteç geçersiz, süresi dolmuş ya da iptal edilmiş: oturum bitti.
+    clearTokens();
+    notifySessionLost();
+    return null;
+  }
+  // 429 ve 5xx geçicidir: belirteç korunur, bu istek başarısız sayılır.
+  if (!res.ok) return null;
+  const tokens = (await res.json()) as AuthResponse;
+  setTokens(tokens);
+  return tokens;
+}
+
+/**
+ * Yenileme belirteciyle yeni belirteç çifti alır; başarısızsa null döner.
+ * Belirteç reddedilirse oturum düşürülür; ağ hatasında ve geçici sunucu
+ * hatasında belirteç korunur ki API geri gelince oturum sürsün.
+ *
+ * Tekillik iki katmandadır: `refreshInFlight` aynı sekmedeki eşzamanlı
+ * çağrıları tek isteğe indirir, `withRefreshLock` sekmeleri sıraya dizer.
+ */
+export function refreshSession(): Promise<AuthResponse | null> {
+  refreshInFlight ??= withRefreshLock(rotateTokens).finally(() => {
     refreshInFlight = null;
   });
   return refreshInFlight;
@@ -129,16 +157,18 @@ export function refreshSession(): Promise<boolean> {
 /** Ham istek. Başarısız yanıtlarda ApiError fırlatır. */
 export async function request(path: string, options: RequestOptions = {}): Promise<Response> {
   const useAuth = options.auth !== false;
-  const token = useAuth ? getAccessToken() : null;
 
+  // Erişim belirteci yoksa ya da süresi dolduysa 401'i beklemeden önce yenile.
+  if (useAuth && !hasFreshAccessToken() && getRefreshToken()) await refreshSession();
+
+  const token = useAuth ? getAccessToken() : null;
   let res = await send(path, options, token);
 
-  // Erişim belirtecinin süresi dolmuş olabilir: bir kez yenile ve yeniden dene.
-  // Bellekte belirteç yokken de (sayfa yeni açıldıysa) yenileme denenir.
+  // 401: belirteç sunucuda geçersiz (süre, saat farkı, iptal). BİR kez yenile ve yeniden dene.
   if (res.status === 401 && useAuth && getRefreshToken()) {
-    if (await refreshSession()) {
-      res = await send(path, options, getAccessToken());
-    }
+    // Bu istek yoldayken başka bir istek belirteci yenilediyse ikinci kez yenileme.
+    const renewed = getAccessToken() !== token || (await refreshSession()) !== null;
+    if (renewed) res = await send(path, options, getAccessToken());
   }
 
   if (!res.ok) throw await errorFromResponse(res);

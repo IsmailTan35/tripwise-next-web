@@ -24,6 +24,7 @@ import {
 import {
   clearTokens,
   getRefreshToken,
+  hasFreshAccessToken,
   onRefreshTokenRemoved,
   onSessionLost,
   setTokens,
@@ -60,17 +61,22 @@ const ANONYMOUS: State = { status: "anonymous", user: null, signedOut: false };
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ status: "loading", user: null, signedOut: false });
 
-  // Sayfa açılışı: saklı yenileme belirteci varsa oturumu geri yükle.
+  // Sayfa açılışı: saklı belirteçlerle oturumu geri yükle.
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       let user: User | null = null;
-      if (getRefreshToken() && (await refreshSession())) {
+      if (hasFreshAccessToken()) {
+        // Sayfa yenilendi, erişim belirteci hâlâ geçerli: yenileme belirtecini
+        // harcamadan kullanıcıyı sor (401 gelirse istemci kendisi yeniler).
         try {
           user = await getMe();
         } catch {
-          // API'ye ulaşılamadı ya da belirteç reddedildi: anonim devam et.
+          // API'ye ulaşılamadı ya da oturum reddedildi: anonim devam et.
         }
+      } else if (getRefreshToken()) {
+        // Yeni sekme ya da süresi dolmuş belirteç: yenileme yanıtı kullanıcıyı da taşır.
+        user = (await refreshSession())?.user ?? null;
       }
       if (!cancelled) setState(user ? { status: "authenticated", user, signedOut: false } : ANONYMOUS);
     })();
@@ -94,12 +100,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const establish = useCallback(async (response: AuthResponse): Promise<User> => {
+  const establish = useCallback((response: AuthResponse): User => {
     setTokens(response);
-    // Sözleşme ön taslağı giriş yanıtında kullanıcıyı garanti etmiyor.
-    const user = response.user ?? (await getMe());
-    setState({ status: "authenticated", user, signedOut: false });
-    return user;
+    setState({ status: "authenticated", user: response.user, signedOut: false });
+    return response.user;
   }, []);
 
   const login = useCallback(

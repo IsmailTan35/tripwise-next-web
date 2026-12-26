@@ -62,9 +62,11 @@ function buildSeats(layout: BusLayout, basePrice: number, random: () => number):
       const isWindow = layout === "2+1" ? col !== 1 : col === 0 || col === 3;
       const roll = random();
       seats.push({
+        tripSeatId: `trip-seat-${number}`,
         seatId: `seat-${number}`,
         number,
         row,
+        column: col + 1,
         isWindow,
         isSingle,
         status: roll < fill ? "Sold" : roll < fill + 0.04 ? "Held" : "Available",
@@ -116,6 +118,9 @@ export function tripsFor(origin: string, destination: string, date: string): Gen
     const departure = new Date(`${date}T${slot}:00+03:00`);
     const arrival = new Date(departure.getTime() + tripDuration * 60_000);
     const seats = buildSeats(layout, basePrice, random);
+    const free = seats.filter((seat) => seat.status === "Available");
+    const originStop = { city: origin, stationName: MOCK_STATIONS[o].name };
+    const destinationStop = { city: destination, stationName: MOCK_STATIONS[d].name };
 
     return {
       localHour: Number(slot.slice(0, 2)),
@@ -123,17 +128,23 @@ export function tripsFor(origin: string, destination: string, date: string): Gen
       trip: {
         id: `t-${o}${d}-${date.replaceAll("-", "")}-${String(index + 1).padStart(2, "0")}`,
         company: { id: company.id, slug: company.slug, name: company.name },
-        origin: { city: origin, stationName: MOCK_STATIONS[o].name },
-        destination: { city: destination, stationName: MOCK_STATIONS[d].name },
+        origin: originStop,
+        destination: destinationStop,
         departureAt: departure.toISOString(),
         arrivalAt: arrival.toISOString(),
         durationMinutes: tripDuration,
         price: basePrice,
-        availableSeats: seats.filter((seat) => seat.status === "Available").length,
+        availableSeats: free.length,
+        availableWindowSeats: free.filter((seat) => seat.isWindow).length,
+        availableSingleSeats: free.filter((seat) => seat.isSingle).length,
         totalSeats: seats.length,
         busLayout: layout,
         amenities: company.amenities,
         status: "Scheduled",
+        stops: [
+          { sequence: 1, ...originStop, arrivalAt: departure.toISOString() },
+          { sequence: 2, ...destinationStop, arrivalAt: arrival.toISOString() },
+        ],
       },
     };
   });
@@ -151,9 +162,10 @@ export function findTrip(id: string): GeneratedTrip | null {
   return trips.find((item) => item.trip.id === id) ?? null;
 }
 
-/** Arama sonucu özet döner: ayrıntıya özgü alan (status) çıkarılır. */
+/** Arama sonucu özet döner: ayrıntıya özgü alanlar (status, stops) çıkarılır. */
 export function toSummary(trip: TripDetail): TripSummary {
   const summary: Partial<TripDetail> = { ...trip };
   delete summary.status;
+  delete summary.stops;
   return summary as TripSummary;
 }

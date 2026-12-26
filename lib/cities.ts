@@ -1,7 +1,7 @@
 /**
- * TripWise örnek veri evrenindeki şehirler (ROADMAP bölüm 5). Arama formu bu
- * sabit listeyi kullanır; API'den durak listesi çekmek gerekirse
- * `listStations()` (lib/api/trips.ts) hazırdır.
+ * TripWise örnek veri evrenindeki şehirler (ROADMAP bölüm 5). Yalnızca sahte
+ * veri katmanı (lib/api/mock) kullanır; arayüz şehirleri `listCities()` ile
+ * API'nin durak listesinden alır.
  */
 export const CITIES = [
   "İstanbul",

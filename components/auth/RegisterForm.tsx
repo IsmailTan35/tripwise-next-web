@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button, Field, Input, useToast } from "@/components/ui";
-import { ApiError, errorMessage } from "@/lib/api";
+import { ApiError, toFormErrors } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import {
   check,
@@ -19,6 +19,9 @@ import {
 import { AuthCard } from "./AuthCard";
 
 type Fields = "fullName" | "email" | "password" | "passwordRepeat";
+
+/** API'nin doğruladığı (ve hata döndürebileceği) alanlar. */
+const API_FIELDS = ["fullName", "email", "password"] as const;
 
 const EMPTY: Record<Fields, string> = { fullName: "", email: "", password: "", passwordRepeat: "" };
 
@@ -40,7 +43,7 @@ export function RegisterForm() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const found = collectErrors<Fields>({
-      fullName: check(values.fullName, required("Adınızı ve soyadınızı girin"), minLength(3)),
+      fullName: check(values.fullName, required("Adınızı ve soyadınızı girin"), minLength(2)),
       email: check(values.email, required("E-posta adresinizi girin"), email()),
       password: check(values.password, required("Bir parola belirleyin"), password()),
       passwordRepeat:
@@ -60,12 +63,12 @@ export function RegisterForm() {
       toast({ title: "Hesabınız oluşturuldu", tone: "ok" });
       // Yönlendirmeyi RouteGuard yapar (bkz. LoginForm).
     } catch (err) {
-      // Sunucunun alan hataları (ör. "bu e-posta kayıtlı") ilgili alanın altında gösterilir.
-      if (err instanceof ApiError && err.kind === "validation" && hasErrors(err.fieldErrors)) {
-        setErrors(err.fieldErrors as FieldErrors<Fields>);
-      } else {
-        setFormError(errorMessage(err));
-      }
+      const failure = toFormErrors(err, API_FIELDS);
+      // "Bu e-posta kayıtlı" (409) alan bazında gelmez; yine de ilgili alanın altına yazılır.
+      const emailTaken = err instanceof ApiError && err.code === "auth.email_taken";
+      if (emailTaken) failure.fields.email = failure.message;
+      setErrors(failure.fields);
+      setFormError(emailTaken ? null : failure.message);
       setSubmitting(false);
     }
   };

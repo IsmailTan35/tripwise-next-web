@@ -4,7 +4,10 @@
  * JSON, hatada ProblemDetails); bu yüzden kimlik başlığı, 401 yenilemesi ve
  * hata çevirisi sahte veriyle de aynı yoldan geçer.
  *
- * Kapsam (dalga 0): sağlık, giriş/kayıt/yenileme/çıkış/me, duraklar, firmalar,
+ * Yanıt biçimleri gerçek API'yle aynıdır (tipler `generated/schema.d.ts`
+ * üzerinden gelir): sayfalı sözlük listeleri, camelCase alan hataları, `code`.
+ *
+ * Kapsam: sağlık, giriş/kayıt/yenileme/çıkış/me, duraklar, firmalar,
  * sefer arama, sefer ayrıntısı, koltuk listesi. Diğer uç noktalar 404 döner;
  * yeni bir uç nokta eklemek için aşağıdaki ROUTES dizisine bir satır ekleyin.
  */
@@ -12,6 +15,7 @@
 import type { AuthResponse, User } from "../auth";
 import type { ProblemDetails } from "../errors";
 import type { TimeWindow } from "../trips";
+import type { Paged } from "../types";
 import { MOCK_COMPANIES, MOCK_PASSWORD, MOCK_STATIONS, MOCK_USERS } from "./data";
 import { findTrip, timeWindowOf, toSummary, tripsFor } from "./trips";
 
@@ -32,6 +36,27 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { "Content-Type": "application/json" },
+  });
+}
+
+/** Sözlük listeleri gerçek API'de de sayfalı zarfla döner. */
+function paged<T>(all: T[], url: URL): Response {
+  const page = Math.max(1, Number(url.searchParams.get("page")) || 1);
+  const pageSize = Math.min(100, Math.max(1, Number(url.searchParams.get("pageSize")) || 20));
+  const body: Paged<T> = {
+    items: all.slice((page - 1) * pageSize, page * pageSize),
+    page,
+    pageSize,
+    totalCount: all.length,
+  };
+  return json(body);
+}
+
+function validation(errors: Record<string, string[]>): Response {
+  return problem(400, "One or more validation errors occurred.", {
+    detail: "Bir ya da daha fazla alan geçersiz.",
+    errors,
+    code: "validation.failed",
   });
 }
 
@@ -88,7 +113,10 @@ const login: Handler = ({ body }) => {
   const email = String(body.email ?? "").trim().toLowerCase();
   const user = allUsers().find((item) => item.email === email);
   if (!user || user.password !== body.password) {
-    return problem(401, "Giriş başarısız", { detail: "E-posta ya da parola hatalı." });
+    return problem(401, "Unauthorized", {
+      detail: "E-posta ya da parola hatalı.",
+      code: "auth.invalid_credentials",
+    });
   }
   return json(issueTokens(publicUser(user)));
 };
@@ -96,8 +124,9 @@ const login: Handler = ({ body }) => {
 const register: Handler = ({ body }) => {
   const email = String(body.email ?? "").trim().toLowerCase();
   if (allUsers().some((item) => item.email === email)) {
-    return problem(400, "Doğrulama hatası", {
-      errors: { Email: ["Bu e-posta adresiyle kayıtlı bir hesap var."] },
+    return problem(409, "Conflict", {
+      detail: "Bu e-posta adresiyle kayıtlı bir hesap var.",
+      code: "auth.email_taken",
     });
   }
   const user: StoredUser = {
@@ -113,17 +142,22 @@ const register: Handler = ({ body }) => {
   } catch {
     // depolama kapalı: kullanıcı yalnızca bu yanıt için geçerli olur
   }
-  return json(issueTokens(publicUser(user)), 201);
+  return json(issueTokens(publicUser(user)));
 };
 
 const refresh: Handler = ({ body }) => {
   const match = /^mock-refresh\.(.+)$/.exec(String(body.refreshToken ?? ""));
   const user = match && allUsers().find((item) => item.id === match[1]);
-  if (!user) return problem(401, "Yenileme belirteci geçersiz");
+  if (!user) {
+    return problem(401, "Unauthorized", {
+      detail: "Oturumunuz sona erdi. Lütfen yeniden giriş yapın.",
+      code: "auth.invalid_refresh_token",
+    });
+  }
   return json(issueTokens(publicUser(user)));
 };
 
-const me: Handler = ({ user }) => (user ? json(user) : problem(401, "Oturum gerekli"));
+const me: Handler = ({ user }) => (user ? json(user) : problem(401, "Unauthorized"));
 
 const searchTrips: Handler = ({ url }) => {
   const q = url.searchParams;
@@ -131,16 +165,18 @@ const searchTrips: Handler = ({ url }) => {
   const destination = q.get("destination") ?? "";
   const date = q.get("date") ?? "";
   const errors: Record<string, string[]> = {};
-  if (!origin) errors.Origin = ["Kalkış şehri zorunlu."];
-  if (!destination) errors.Destination = ["Varış şehri zorunlu."];
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) errors.Date = ["Tarih YYYY-AA-GG biçiminde olmalı."];
-  if (Object.keys(errors).length) return problem(400, "Doğrulama hatası", { errors });
+  if (!origin) errors.origin = ["Kalkış şehri zorunludur."];
+  if (!destination) errors.destination = ["Varış şehri zorunludur."];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    errors.date = ["Tarih yyyy-AA-gg biçiminde olmalıdır (ör. 2027-01-02)."];
+  }
+  if (Object.keys(errors).length) return validation(errors);
 
   const timeWindow = q.get("timeWindow") as TimeWindow | null;
   const maxPrice = Number(q.get("maxPrice")) || null;
   const company = q.get("company");
   const page = Math.max(1, Number(q.get("page")) || 1);
-  const pageSize = Math.min(50, Math.max(1, Number(q.get("pageSize")) || 10));
+  const pageSize = Math.min(100, Math.max(1, Number(q.get("pageSize")) || 20));
 
   const matches = tripsFor(origin, destination, date).filter(
     ({ trip, localHour }) =>
@@ -154,14 +190,18 @@ const searchTrips: Handler = ({ url }) => {
   return json({ items, page, pageSize, totalCount: matches.length });
 };
 
+function tripNotFound(id: string): Response {
+  return problem(404, "Not Found", { detail: `Sefer bulunamadı: ${id}`, code: "trip.not_found" });
+}
+
 const getTrip: Handler = ({ params }) => {
   const found = findTrip(params.id);
-  return found ? json(found.trip) : problem(404, "Sefer bulunamadı");
+  return found ? json(found.trip) : tripNotFound(params.id);
 };
 
 const listSeats: Handler = ({ params }) => {
   const found = findTrip(params.id);
-  return found ? json(found.seats) : problem(404, "Sefer bulunamadı");
+  return found ? json(found.seats) : tripNotFound(params.id);
 };
 
 const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
@@ -171,11 +211,11 @@ const ROUTES: Array<[method: string, pattern: RegExp, handler: Handler]> = [
   ["POST", /^\/api\/auth\/refresh$/, refresh],
   ["POST", /^\/api\/auth\/logout$/, () => new Response(null, { status: 204 })],
   ["GET", /^\/api\/auth\/me$/, me],
-  ["GET", /^\/api\/stations$/, () => json(MOCK_STATIONS)],
+  ["GET", /^\/api\/stations$/, ({ url }) => paged(MOCK_STATIONS, url)],
   [
     "GET",
     /^\/api\/companies$/,
-    () => json(MOCK_COMPANIES.map(({ id, slug, name }) => ({ id, slug, name }))),
+    ({ url }) => paged(MOCK_COMPANIES.map(({ id, slug, name }) => ({ id, slug, name })), url),
   ],
   ["GET", /^\/api\/trips\/search$/, searchTrips],
   ["GET", /^\/api\/trips\/(?<id>[^/]+)$/, getTrip],

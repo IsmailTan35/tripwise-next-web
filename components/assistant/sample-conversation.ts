@@ -16,6 +16,8 @@ const TRIP: TripSummary = {
   durationMinutes: 485,
   price: 470,
   availableSeats: 19,
+  availableWindowSeats: 8,
+  availableSingleSeats: 0,
   totalSeats: 44,
   busLayout: "2+2",
   amenities: ["İkram", "USB priz"],

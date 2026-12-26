@@ -14,14 +14,14 @@ import { cn } from "@/lib/cn";
  *   const [selected, setSelected] = useState<number[]>([]);
  *   <SeatMap seats={seats} layout={trip.busLayout} selected={selected} onSelectedChange={setSelected} />
  *
- * Yerleşim API'nin verdiği `row`, `number`, `isWindow`, `isSingle` alanlarından
- * çıkarılır (sütun bilgisi yoktur):
- *   2+1 ->  [tekli] | koridor | [koridor yanı][cam]
- *   2+2 ->  [cam][koridor yanı] | koridor | [koridor yanı][cam]
+ * Yerleşim API'nin verdiği `row` ve `column` alanlarından çizilir; koridor
+ * her zaman sağdaki ikili grubun solundadır:
+ *   2+1 (3 sütun) ->  [tekli] | koridor | [koridor yanı][cam]
+ *   2+2 (4 sütun) ->  [cam][koridor yanı] | koridor | [koridor yanı][cam]
  */
 export type SeatMapProps = {
   seats: ReadonlyArray<TripSeat>;
-  /** Verilmezse koltuklardan çıkarılır: tekli koltuk varsa 2+1, yoksa 2+2. */
+  /** Yalnızca erişilebilirlik etiketi için; verilmezse sütun sayısından çıkarılır. */
   layout?: BusLayout;
   /** Seçili koltuk numaraları. */
   selected: ReadonlyArray<number>;
@@ -37,26 +37,13 @@ export type SeatMapProps = {
 
 type Slot = TripSeat | null;
 
-/** Bir sıradaki koltukları soldan sağa yuvalara dizer (koridor hariç). */
-export function arrangeRow(rowSeats: TripSeat[], layout: BusLayout): Slot[] {
-  const byNumber = [...rowSeats].sort((a, b) => a.number - b.number);
-  // Cam kenarı dışta, koridor yanı içte kalacak biçimde bir çifti sıralar.
-  const pair = (seats: TripSeat[], windowFirst: boolean): Slot[] => {
-    const [a = null, b = null] = seats;
-    if (a && b && a.isWindow !== b.isWindow) {
-      const windowSeat = a.isWindow ? a : b;
-      const aisleSeat = a.isWindow ? b : a;
-      return windowFirst ? [windowSeat, aisleSeat] : [aisleSeat, windowSeat];
-    }
-    return [a, b];
-  };
-
-  if (layout === "2+1") {
-    const single = byNumber.find((seat) => seat.isSingle) ?? null;
-    const rest = byNumber.filter((seat) => seat !== single);
-    return [single, ...pair(rest.slice(0, 2), false)];
+/** Bir sıradaki koltukları `column` alanına göre soldan sağa yuvalara dizer (koridor hariç). */
+export function arrangeRow(rowSeats: ReadonlyArray<TripSeat>, columns: number): Slot[] {
+  const slots: Slot[] = Array.from({ length: columns }, () => null);
+  for (const seat of rowSeats) {
+    if (seat.column >= 1 && seat.column <= columns) slots[seat.column - 1] = seat;
   }
-  return [...pair(byNumber.slice(0, 2), true), ...pair(byNumber.slice(2, 4), false)];
+  return slots;
 }
 
 function groupRows(seats: ReadonlyArray<TripSeat>): Array<[row: number, seats: TripSeat[]]> {
@@ -166,10 +153,11 @@ export function SeatMap({
   readOnly = false,
   className,
 }: SeatMapProps) {
-  const resolvedLayout: BusLayout = layout ?? (seats.some((seat) => seat.isSingle) ? "2+1" : "2+2");
   const rows = groupRows(seats);
-  // Koridorun solundaki yuva sayısı: 2+1'de 1 (tekli), 2+2'de 2.
-  const leftSlots = resolvedLayout === "2+1" ? 1 : 2;
+  const columns = seats.reduce((max, seat) => Math.max(max, seat.column), 0);
+  // Koridorun solundaki yuva sayısı: 3 sütunda 1 (tekli), 4 sütunda 2.
+  const leftSlots = Math.max(1, columns - 2);
+  const resolvedLayout: BusLayout = layout ?? (columns <= 3 ? "2+1" : "2+2");
 
   const toggle = (seat: TripSeat) => {
     if (readOnly || !onSelectedChange || seat.status !== "Available") return;
@@ -198,14 +186,14 @@ export function SeatMap({
 
         <ol className="flex flex-col gap-2">
           {rows.map(([row, rowSeats]) => {
-            const slots = arrangeRow(rowSeats, resolvedLayout);
+            const slots = arrangeRow(rowSeats, columns);
             return (
               <li key={row} className="flex items-center gap-2" aria-label={`${row}. sıra`}>
                 {slots.map((seat, index) => {
                   const side = index < leftSlots ? "left" : "right";
                   return (
                     <div
-                      key={seat?.seatId ?? `empty-${index}`}
+                      key={seat?.tripSeatId ?? `empty-${index}`}
                       // Koridor: sol grubun son yuvasından sonra boşluk.
                       className={cn("size-11", index === leftSlots - 1 && "mr-7")}
                     >

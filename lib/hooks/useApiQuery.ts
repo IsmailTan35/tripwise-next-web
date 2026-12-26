@@ -6,7 +6,7 @@ import { isAbortError } from "@/lib/api";
 export type ApiQuery<T> = {
   data: T | undefined;
   error: unknown;
-  /** İlk yükleme ya da anahtar değiştikten sonraki yükleme sürüyor. */
+  /** İstek sürüyor: ilk yükleme, anahtar değişimi ya da `reload`. */
   loading: boolean;
   /** Aynı anahtarla yeniden ister ("Yeniden dene" düğmesi için). */
   reload: () => void;
@@ -53,9 +53,12 @@ export function useApiQuery<T>(
   const reload = useCallback(() => setEpoch((n) => n + 1), []);
 
   // Durum güncel anahtara ve denemeye aitse geçerlidir; değilse yükleniyor sayılır.
-  const current = key !== null && state.key === key && state.epoch === epoch;
+  // `reload` sırasında (aynı anahtar, yeni deneme) eski veri görünür kalır ki
+  // ekran iskelete dönüp titremesin; anahtar değişince eski veri gösterilmez.
+  const sameKey = key !== null && state.key === key;
+  const current = sameKey && state.epoch === epoch;
   return {
-    data: current ? state.data : undefined,
+    data: sameKey ? state.data : undefined,
     error: current ? state.error : undefined,
     loading: key !== null && !current,
     reload,

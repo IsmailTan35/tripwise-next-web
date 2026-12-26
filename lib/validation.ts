@@ -1,7 +1,7 @@
 /**
  * Küçük form doğrulama yardımcıları. Bağımlılık eklememek için elle yazıldı;
  * kurallar API'deki FluentValidation kurallarının arayüzdeki ön denetimidir,
- * kesin karar her zaman sunucudadır (422/400 ProblemDetails -> alan hataları).
+ * kesin karar her zaman sunucudadır (400 ProblemDetails -> alan hataları, bkz. toFormErrors).
  */
 
 export type Rule<T> = (value: T) => string | null;
@@ -22,10 +22,10 @@ export const minLength =
   (value) =>
     value.length >= length ? null : message;
 
-/** ASP.NET Core Identity varsayılanlarına yakın: harf + rakam, en az 8 karakter. */
+/** API'deki kuralla aynı (AuthValidators): en az 8 karakter; büyük harf, küçük harf ve rakam. */
 export const password = (): Rule<string> => (value) => {
   if (value.length < 8) return "Parola en az 8 karakter olmalı";
-  if (!/[a-zçğıöşü]/.test(value) || !/[A-ZÇĞİÖŞÜ]/.test(value)) {
+  if (!/\p{Ll}/u.test(value) || !/\p{Lu}/u.test(value)) {
     return "Parola büyük ve küçük harf içermeli";
   }
   if (!/\d/.test(value)) return "Parola en az bir rakam içermeli";

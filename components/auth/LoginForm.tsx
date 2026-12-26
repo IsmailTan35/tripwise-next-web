@@ -4,12 +4,10 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button, Field, Input, useToast } from "@/components/ui";
-import { API_MOCK, ApiError, errorMessage } from "@/lib/api";
+import { API_MOCK, toFormErrors } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { check, collectErrors, email, hasErrors, required, type FieldErrors } from "@/lib/validation";
 import { AuthCard } from "./AuthCard";
-
-type Fields = "email" | "password";
 
 /** Sahte veri kipinde deneme hesapları; gerçek API'de gösterilmez. */
 const MOCK_ACCOUNTS = [
@@ -18,6 +16,9 @@ const MOCK_ACCOUNTS = [
   { label: "Yönetici", email: "admin@tripwise.test" },
 ];
 const MOCK_PASSWORD = "Tripwise1";
+
+const FIELDS = ["email", "password"] as const;
+type Fields = (typeof FIELDS)[number];
 
 export function LoginForm() {
   const { login } = useAuth();
@@ -50,10 +51,11 @@ export function LoginForm() {
       toast({ title: `Hoş geldiniz, ${user.fullName}`, tone: "ok" });
       // Yönlendirmeyi RouteGuard yapar: oturum açılınca "guest" sayfasından ?next adresine geçer.
     } catch (err) {
-      if (err instanceof ApiError && err.kind === "validation") {
-        setErrors(err.fieldErrors as FieldErrors<Fields>);
-      }
-      setFormError(errorMessage(err));
+      // Alan hataları (400) ilgili alanın altına; hatalı parola (401), kilitli
+      // hesap (403) ve deneme sınırı (429) genel uyarıya düşer.
+      const failure = toFormErrors(err, FIELDS);
+      setErrors(failure.fields);
+      setFormError(failure.message);
       setSubmitting(false);
     }
   };

@@ -1,6 +1,12 @@
 import { Fragment, type ReactNode } from "react";
-import { Badge, Icon } from "@/components/ui";
-import type { AssistantDraft, AssistantRouting, Source, ToolCall } from "@/lib/api";
+import { Icon, Notice } from "@/components/ui";
+import {
+  GUARDRAIL,
+  type AssistantDraft,
+  type AssistantRouting,
+  type Source,
+  type ToolCall,
+} from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatTime } from "@/lib/format";
 import { DraftReservationCard } from "./DraftReservationCard";
@@ -24,11 +30,36 @@ export type ChatItem = {
   undelivered?: boolean;
 };
 
-const GUARDRAIL_LABELS: Record<string, string> = {
-  card_data_redacted: "Kart bilgisi gizlendi",
-  false_completion_claim: "Asistan işlemi tamamlamadı: onay ve ödeme sizdedir",
-  prompt_leak: "Sistem yönergesi gizli tutuldu",
+/**
+ * Çıktı denetimi (guardrail) devreye girdiğinde gösterilen açıklamalar. Metin
+ * arayüzde sabittir: uyarı modelin yazdığından değil, API'nin `guardrails[]`
+ * alanındaki koddan üretilir.
+ */
+const GUARDRAIL_MESSAGES: Record<string, string> = {
+  [GUARDRAIL.falseCompletionClaim]:
+    "Asistan, yapılmamış bir ödemeyi ya da kesinleşmemiş bir rezervasyonu olmuş gibi anlattı; cevabı düzeltildi. Hiçbir ödeme alınmadı ve bilet kesilmedi: onay ve ödeme yalnızca sizin adımlarınızla olur.",
+  [GUARDRAIL.promptLeak]: "Asistanın cevabı iç yönergelerini içerdiği için değiştirildi.",
+  [GUARDRAIL.cardDataRedacted]:
+    "Mesajınızdaki kart bilgisi kaydedilmeden gizlendi. Asistana kart bilgisi yazmayın; ödeme yalnızca ödeme adımında yapılır.",
 };
+
+function GuardrailNotice({ guardrails }: { guardrails: string[] }) {
+  return (
+    <Notice tone="warn" title="Güvenlik denetimi devreye girdi" className="w-full text-sm">
+      {guardrails.length === 1 ? (
+        (GUARDRAIL_MESSAGES[guardrails[0]] ?? `Cevap bir güvenlik kuralına takıldı (${guardrails[0]}).`)
+      ) : (
+        <ul className="list-disc pl-4">
+          {guardrails.map((guardrail) => (
+            <li key={guardrail}>
+              {GUARDRAIL_MESSAGES[guardrail] ?? `Cevap bir güvenlik kuralına takıldı (${guardrail}).`}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Notice>
+  );
+}
 
 /**
  * Modelin yazdığı metni güvenli biçimde gösterir. Yerel model çoğu zaman
@@ -81,15 +112,7 @@ export function MessageBubble({ message }: { message: ChatItem }) {
             <RichText text={message.content} />
           </div>
         )}
-        {message.guardrails.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {message.guardrails.map((guardrail) => (
-              <Badge key={guardrail} tone="warn" icon="lock">
-                {GUARDRAIL_LABELS[guardrail] ?? guardrail}
-              </Badge>
-            ))}
-          </div>
-        )}
+        {message.guardrails.length > 0 && <GuardrailNotice guardrails={message.guardrails} />}
         {message.sources.length > 0 && <SourceList sources={message.sources} />}
         {message.drafts.map((draft) => (
           <DraftReservationCard key={draft.draftId} draft={draft} />

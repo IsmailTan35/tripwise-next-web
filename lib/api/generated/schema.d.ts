@@ -1326,6 +1326,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assistant/drafts/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConfirmReservationRequest"];
+                    "text/json": components["schemas"]["ConfirmReservationRequest"];
+                    "application/*+json": components["schemas"]["ConfirmReservationRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ReservationDto"];
+                        "application/json": components["schemas"]["ReservationDto"];
+                        "text/json": components["schemas"]["ReservationDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/register": {
         parameters: {
             query?: never;
@@ -3232,6 +3313,7 @@ export interface components {
             routing: components["schemas"]["AssistantRoutingDto"];
             usage: components["schemas"]["AssistantUsageDto"];
             guardrails: string[];
+            drafts: components["schemas"]["AssistantDraftCardDto"][];
         };
         AssistantConversationDto: {
             /** Format: uuid */
@@ -3242,6 +3324,28 @@ export interface components {
             /** Format: date-time */
             lastMessageAt: string;
             messages: components["schemas"]["AssistantMessageDto"][];
+        };
+        AssistantDraftCardDto: {
+            /** Format: uuid */
+            draftId: string;
+            pnr: string;
+            trip: components["schemas"]["ReservationTripDto"];
+            seats: components["schemas"]["AssistantDraftSeatDto"][];
+            /** Format: double */
+            totalAmount: number | string;
+            currency: string;
+            /** Format: date-time */
+            expiresAt: string;
+            confirmPath: string;
+            paymentPath: string;
+        };
+        AssistantDraftSeatDto: {
+            /** Format: int32 */
+            seatNumber: number | string;
+            isWindow: boolean;
+            isSingle: boolean;
+            /** Format: double */
+            price: number | string;
         };
         AssistantMessageDto: {
             /** Format: uuid */
@@ -3256,6 +3360,7 @@ export interface components {
             sources: components["schemas"]["KnowledgeSource"][];
             routing: null | components["schemas"]["AssistantRoutingDto"];
             guardrails: string[];
+            drafts: components["schemas"]["AssistantDraftCardDto"][];
         };
         AssistantRoutingDto: {
             tier: string;
@@ -3359,7 +3464,8 @@ export interface components {
             /** Format: double */
             singleSeatSurcharge?: number | string;
         };
-        Gender: number;
+        /** @enum {string} */
+        Gender: "Unspecified" | "Female" | "Male";
         IngestedDocument: {
             fileName: string;
             status: components["schemas"]["IngestionStatus"];
@@ -3386,7 +3492,8 @@ export interface components {
             durationMs: number | string;
             documents: components["schemas"]["IngestedDocument"][];
         };
-        IngestionStatus: number;
+        /** @enum {string} */
+        IngestionStatus: "Added" | "Updated" | "Unchanged" | "Removed" | "Failed";
         JsonElement: unknown;
         KnowledgeAnswer: {
             answer: string;
@@ -3525,7 +3632,8 @@ export interface components {
             completedAt: null | string;
             reservation: components["schemas"]["ReservationDto"];
         };
-        PaymentStatus: number;
+        /** @enum {string} */
+        PaymentStatus: "Pending" | "Succeeded" | "Failed" | "Refunded";
         PayReservationRequest: {
             cardNumber: null | string;
             cardHolderName: null | string;
@@ -3564,6 +3672,10 @@ export interface components {
             status?: null | number | string;
             detail?: null | string;
             instance?: null | string;
+            /** @description Makinece okunur hata kodu (ör. "reservation.seats_unavailable"). İstemci dallanmayı buna göre yapar. Çatının kendi ürettiği gövdesiz yanıtlarda (ör. belirteçsiz 401) bulunmayabilir. */
+            code?: string;
+            /** @description İsteğin iz kimliği (W3C trace id). Günlüklerde ve izlerde aynı değerle aranır; destek kaydına eklenir. */
+            traceId?: string;
         };
         RefreshRequest: {
             refreshToken: null | string;
@@ -3635,8 +3747,10 @@ export interface components {
             lastName: string;
             gender: components["schemas"]["Gender"];
         };
-        ReservationSource: number;
-        ReservationStatus: number;
+        /** @enum {string} */
+        ReservationSource: "Web" | "Assistant";
+        /** @enum {string} */
+        ReservationStatus: "Draft" | "PendingPayment" | "Confirmed" | "Cancelled" | "Expired";
         ReservationTripDto: {
             /** Format: uuid */
             id: string;
@@ -3722,7 +3836,8 @@ export interface components {
             city: string;
             name: string;
         };
-        TimeWindow: number;
+        /** @enum {string} */
+        TimeWindow: "Night" | "Morning" | "Afternoon" | "Evening" | null;
         TripCompanyDto: {
             /** Format: uuid */
             id: string;
@@ -3781,8 +3896,10 @@ export interface components {
             /** Format: double */
             price: number | string;
         };
-        TripSeatStatus: number;
-        TripStatus: number;
+        /** @enum {string} */
+        TripSeatStatus: "Available" | "Held" | "Sold";
+        /** @enum {string} */
+        TripStatus: "Scheduled" | "Departed" | "Completed" | "Cancelled";
         TripStopDto: {
             city: string;
             stationName: string;
@@ -3863,6 +3980,10 @@ export interface components {
             errors?: {
                 [key: string]: string[];
             };
+            /** @description Makinece okunur hata kodu (ör. "reservation.seats_unavailable"). İstemci dallanmayı buna göre yapar. Çatının kendi ürettiği gövdesiz yanıtlarda (ör. belirteçsiz 401) bulunmayabilir. */
+            code?: string;
+            /** @description İsteğin iz kimliği (W3C trace id). Günlüklerde ve izlerde aynı değerle aranır; destek kaydına eklenir. */
+            traceId?: string;
         };
     };
     responses: never;

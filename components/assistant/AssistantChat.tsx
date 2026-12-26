@@ -6,6 +6,7 @@ import { Button, ErrorState, Icon, Notice, Skeleton, Spinner, type NoticeTone } 
 import {
   ApiError,
   ASSISTANT_ERROR,
+  ASSISTANT_TIMEOUT_SECONDS,
   errorMessage,
   getConversation,
   isAbortError,
@@ -18,11 +19,11 @@ import { Composer } from "./Composer";
 import { MessageBubble, type ChatItem } from "./MessageBubble";
 
 /**
- * Yerel model bir cevabı 5-80 saniyede üretir (araç çağrıları birkaç model
- * turu demektir). Bu süreden sonra tarayıcı beklemeyi keser ve kullanıcıya
- * ne olduğunu söyler; sunucu tarafındaki istek bundan etkilenmeyebilir.
+ * Tarayıcının bekleme sınırı (bkz. ASSISTANT_TIMEOUT_SECONDS). Süre dolunca
+ * tarayıcı beklemeyi keser ve kullanıcıya ne olduğunu söyler; sunucu
+ * tarafındaki istek bundan etkilenmeyebilir.
  */
-const CLIENT_TIMEOUT_MS = 120_000;
+const CLIENT_TIMEOUT_MS = ASSISTANT_TIMEOUT_SECONDS * 1000;
 
 const CONVERSATION_PARAM = "c";
 
@@ -49,7 +50,7 @@ function describeFailure(err: unknown, reason: "user" | "timeout" | null): Failu
     return {
       tone: "warn",
       title: "Asistan zamanında cevap veremedi",
-      detail: `${CLIENT_TIMEOUT_MS / 1000} saniye beklendi. Asistan bu bilgisayarda çalışan yerel bir model kullanır; model başka bir işle meşgul olabilir. Biraz sonra yeniden deneyin.`,
+      detail: `${ASSISTANT_TIMEOUT_SECONDS} saniye beklendi. Asistan bu bilgisayarda çalışan yerel bir model kullanır; model başka bir işle meşgul olabilir. Biraz sonra yeniden deneyin.`,
       canRetry: true,
     };
   }
@@ -57,9 +58,9 @@ function describeFailure(err: unknown, reason: "user" | "timeout" | null): Failu
   if (code === ASSISTANT_ERROR.unavailable) {
     return {
       tone: "warn",
-      title: "Asistana şu an ulaşılamıyor",
+      title: "Model şu an yanıt vermedi",
       detail:
-        "Yerel model sunucusu yanıt vermiyor ya da zaman aşımına uğradı. Sefer arama ve biletleriniz bundan etkilenmez; biraz sonra yeniden deneyin.",
+        "Yerel model sunucusu meşgul ya da cevabı zamanında üretemedi; mesajınız işlenmedi. Aynı mesajı yeniden gönderebilirsiniz. Sefer arama ve biletleriniz bundan etkilenmez.",
       canRetry: true,
     };
   }
@@ -141,7 +142,7 @@ function PendingBubble({ startedAt }: { startedAt: number }) {
         <p className="text-xs text-muted">
           {elapsed < 15
             ? "Sorunuz yerel modele gönderildi; araçlar (sefer arama, politika belgeleri) çağrılıyor."
-            : "Yerel model cevabı hazırlıyor. Araç çağrısı içeren cevaplar 80 saniyeye kadar sürebilir; isterseniz iptal edebilirsiniz."}
+            : "Yerel model cevabı hazırlıyor. Araç çağrısı içeren cevaplar birkaç dakika sürebilir; isterseniz iptal edebilirsiniz."}
         </p>
       </div>
     </li>
@@ -320,8 +321,8 @@ export function AssistantChat() {
             <div>
               <h2 className="font-display text-lg font-semibold">Nasıl yardımcı olabilirim?</h2>
               <p className="mt-1 max-w-md text-sm text-muted">
-                Asistan bu bilgisayarda çalışan yerel bir modeldir; bir cevap 5 ila 80 saniye
-                sürebilir. Örnek sorulardan biriyle başlayabilirsiniz:
+                Asistan bu bilgisayarda çalışan yerel bir modeldir; bir cevap birkaç saniyeden birkaç
+                dakikaya kadar sürebilir. Örnek sorulardan biriyle başlayabilirsiniz:
               </p>
             </div>
             <ul className="flex max-w-xl flex-wrap justify-center gap-2">

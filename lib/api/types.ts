@@ -3,11 +3,9 @@
  *
  * DTO tipleri `generated/schema.d.ts` dosyasından (çalışan API'nin OpenAPI
  * belgesi, `npm run gen:api`) türetilir; alan dosyaları `Dto<"...">` ile
- * şemadaki adı verir. Belgenin tel üstündeki JSON'dan saptığı yerler burada
- * ve alan dosyalarında elle düzeltilir (bkz. README, "API tipleri").
- *
- * Rezervasyon, ödeme, asistan ve yönetim dosyalarındaki tipler hâlâ ön
- * taslaktır; o uç noktalar API'ye gelince aynı yolla şemaya bağlanır.
+ * şemadaki adı verir. Enum'lar şemada ad birleşimi olarak gelir ve doğrudan
+ * kullanılır. Belgenin tel üstündeki JSON'dan saptığı birkaç yer burada ve
+ * alan dosyalarında elle düzeltilir (bkz. README, "API tipleri").
  */
 
 import type { components } from "./generated/schema";

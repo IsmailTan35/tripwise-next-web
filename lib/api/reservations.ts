@@ -5,39 +5,31 @@
  *   2. `confirmReservation` POST /api/reservations/{id}/confirm -> PendingPayment; yolcular yazılır
  *   3. `payReservation`     POST /api/reservations/{id}/payments -> Confirmed; bilet numaraları üretilir
  *
- * Tipler çalışan API'nin şemasından türetilir (`Dto<"...">`). Enum'lar belgede
- * `integer` görünür ama tel üstünde adlarıyla gider ve gelir; bu yüzden elle
- * yazılmış birleşim tipleriyle daraltılır (bkz. README, "API tipleri").
+ * Tipler, enum'lar dahil, çalışan API'nin şemasından türetilir (`Dto<"...">`);
+ * API'de bir alan ya da enum değeri değişirse `npm run gen:api` sonrası tip
+ * denetimi kırılır.
  */
 
 import { api } from "./client";
 import type { Dto, Paged, PageQuery } from "./types";
 
-export type ReservationStatus = "Draft" | "PendingPayment" | "Confirmed" | "Cancelled" | "Expired";
+export type ReservationStatus = Dto<"ReservationStatus">;
 
-export type ReservationSource = "Web" | "Assistant";
+export type ReservationSource = Dto<"ReservationSource">;
 
-export type Gender = "Unspecified" | "Female" | "Male";
+export type Gender = Dto<"Gender">;
 
-export type PaymentStatus = "Pending" | "Succeeded" | "Failed" | "Refunded";
+export type PaymentStatus = Dto<"PaymentStatus">;
 
-export type ReservationPassenger = Omit<Dto<"ReservationPassengerDto">, "gender"> & {
-  gender: Gender;
-};
+export type ReservationPassenger = Dto<"ReservationPassengerDto">;
 
-export type ReservationItem = Omit<Dto<"ReservationItemDto">, "passenger"> & {
-  /** Taslakta null; onay adımında yazılır. */
-  passenger: ReservationPassenger | null;
-};
+/** `passenger` taslakta null'dır; onay adımında yazılır. */
+export type ReservationItem = Dto<"ReservationItemDto">;
 
 /** Rezervasyonun taşıdığı sefer özeti (arama sonucundaki `TripSummary`'den dardır). */
 export type ReservationTrip = Dto<"ReservationTripDto">;
 
-export type Reservation = Omit<Dto<"ReservationDto">, "status" | "source" | "items"> & {
-  status: ReservationStatus;
-  source: ReservationSource;
-  items: ReservationItem[];
-};
+export type Reservation = Dto<"ReservationDto">;
 
 export type CreateReservationRequest = {
   tripId: string;
@@ -67,10 +59,7 @@ export type PayReservationRequest = {
   cvv: string;
 };
 
-export type Payment = Omit<Dto<"PaymentDto">, "status" | "reservation"> & {
-  status: PaymentStatus;
-  reservation: Reservation;
-};
+export type Payment = Dto<"PaymentDto">;
 
 /** Şimdi iptal edilirse uygulanacak kesinti ve iade. */
 export type RefundQuote = Dto<"RefundQuoteDto">;

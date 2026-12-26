@@ -4,19 +4,14 @@
  * aşımı) da aynı sınıfa çevrilir ki sayfalar tek bir `catch` yazsın.
  */
 
-/** ASP.NET Core'un döndürdüğü ProblemDetails gövdesi. */
-export type ProblemDetails = {
-  type?: string;
-  title?: string;
-  status?: number;
-  detail?: string;
-  instance?: string;
-  traceId?: string;
-  /** Doğrulama hataları (ValidationProblemDetails): alan adı -> mesajlar. */
-  errors?: Record<string, string[]>;
-  /** Sunucunun eklediği hata kodu, ör. "auth.invalid_credentials", "validation.failed", "trip.not_found". */
-  code?: string;
-};
+import type { Dto } from "./types";
+
+/**
+ * API'nin hata gövdesi, şemadan (`ValidationProblemDetails`: ProblemDetails +
+ * alan hataları). `code` makinece okunur hata kodudur ("trip.not_found");
+ * `traceId` destek kaydına eklenecek iz kimliğidir.
+ */
+export type ProblemDetails = Dto<"ValidationProblemDetails">;
 
 export type ApiErrorKind =
   | "network" // API'ye hiç ulaşılamadı

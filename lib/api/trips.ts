@@ -15,19 +15,17 @@ export type Company = Dto<"CompanyDto">;
  */
 export type BusLayout = "2+1" | "2+2";
 
-/*
- * ENUM'LAR: OpenAPI belgesi TimeWindow, TripStatus ve TripSeatStatus için
- * `integer` bildirir, ama API JSON'da ve sorgu dizesinde ADLARI kullanır
- * ("evening", "Scheduled", "Available"). Bu yüzden üçü elle yazıldı; belge
- * düzelirse şemadaki karşılıklarıyla değiştirilebilir.
+/**
+ * Kalkış saatine göre zaman dilimi (Europe/Istanbul). Şema değerleri büyük
+ * harfle bildirir ("Evening"); API sorgu dizesinde büyük/küçük harfe bakmaz ve
+ * arayüzün adresleri (`?timeWindow=evening`) küçük harf kullanır, bu yüzden
+ * bu tip elle yazılıdır.
  */
-
-/** Kalkış saatine göre zaman dilimi (Europe/Istanbul). */
 export type TimeWindow = "morning" | "afternoon" | "evening" | "night";
 
-export type TripStatus = "Scheduled" | "Departed" | "Completed" | "Cancelled";
+export type TripStatus = Dto<"TripStatus">;
 
-export type SeatStatus = "Available" | "Held" | "Sold";
+export type SeatStatus = Dto<"TripSeatStatus">;
 
 export const TIME_WINDOWS: ReadonlyArray<{ value: TimeWindow; label: string; hours: string }> = [
   { value: "morning", label: "Sabah", hours: "06–12" },
@@ -44,17 +42,14 @@ export type TripRouteStop = Dto<"TripRouteStopDto">;
 /** Arama sonucundaki sefer. `price` taban fiyattır (TRY); zamanlar UTC ISO. */
 export type TripSummary = Omit<Dto<"TripSummaryDto">, "busLayout"> & { busLayout: BusLayout };
 
-export type TripDetail = TripSummary & {
-  status: TripStatus;
-  stops: TripRouteStop[];
-};
+export type TripDetail = Omit<Dto<"TripDetailDto">, "busLayout"> & { busLayout: BusLayout };
 
 /**
  * Bir seferdeki koltuğun durumu (TripSeat + fiziksel Seat bilgisi).
  * `row` önden arkaya, `column` soldan sağa 1'den başlar; 2+1 düzeninde
  * 1. sütun tekli koltuktur. `price` koltuğa özgüdür (tekli koltuk daha pahalı olabilir).
  */
-export type TripSeat = Omit<Dto<"TripSeatDto">, "status"> & { status: SeatStatus };
+export type TripSeat = Dto<"TripSeatDto">;
 
 export type TripSearchQuery = PageQuery & {
   /** Şehir adı, ör. "İzmir"; API büyük/küçük harf ve aksan duyarsız eşleştirir. */

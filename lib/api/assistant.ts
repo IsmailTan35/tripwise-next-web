@@ -8,12 +8,8 @@
  */
 
 import { api } from "./client";
-import type {
-  ConfirmReservationRequest,
-  Reservation,
-  ReservationTrip,
-} from "./reservations";
-import type { Dto, IsoDateTime, Money } from "./types";
+import type { ConfirmReservationRequest, Reservation } from "./reservations";
+import type { Dto } from "./types";
 
 /** ROADMAP bölüm 6'daki araç adları (değerlendirme setiyle ortak sözleşme). */
 export type ToolName =
@@ -22,6 +18,20 @@ export type ToolName =
   | "create_reservation_draft"
   | "search_policies"
   | "get_my_reservations";
+
+/**
+ * Çıktı denetiminin (guardrail) kodları: `guardrails[]` içinde gelir. Liste
+ * API'deki sabitlerle aynıdır; bilinmeyen bir kod gelirse arayüz genel bir
+ * uyarı gösterir.
+ */
+export const GUARDRAIL = {
+  /** Model olmamış bir ödemeyi/kesinleşmeyi söyledi; cevap güvenli metinle değiştirildi. */
+  falseCompletionClaim: "false_completion_claim",
+  /** Model sistem yönergesini sızdırmaya çalıştı; cevap değiştirildi. */
+  promptLeak: "prompt_leak",
+  /** Kullanıcının mesajındaki kart numarası kaydedilmeden önce maskelendi. */
+  cardDataRedacted: "card_data_redacted",
+} as const;
 
 /** Asistanın bir cevabı üretirken yaptığı araç çağrısı. */
 export type ToolCall = Omit<Dto<"AssistantToolCallDto">, "arguments"> & {
@@ -40,77 +50,37 @@ export type AssistantUsage = Dto<"AssistantUsageDto">;
 /* ------------------------------------------------------------------------------------------
  * ONAY KARTI VERİ BİÇİMİ (tek yer)
  *
- * Asistanın oluşturduğu taslak rezervasyonun yapılandırılmış hâli. Biçim yalnızca
- * burada tanımlıdır: kart bileşeni (`components/assistant/DraftReservationCard`)
- * ve sohbet görünümü bu tipi kullanır; API'deki alan adı ya da biçim değişirse
- * yalnızca `AssistantDraft` ve `draftsOf` güncellenir.
+ * Asistanın oluşturduğu taslak rezervasyonun yapılandırılmış hâli; doğrudan
+ * API şemasından (`AssistantDraftCardDto`) gelir. Kart bileşeni
+ * (`components/assistant/DraftReservationCard`) ve sohbet görünümü yalnızca bu
+ * tipi kullanır; API'de alan değişirse `npm run gen:api` sonrası tip denetimi
+ * kırılan yerler düzeltilir.
  *
- * Sözleşme (API: `AssistantDraftCardDto`): sohbet yanıtında ve konuşma
- * geçmişindeki asistan mesajlarında `drafts` dizisi. Taslak bir `Reservation`
- * kaydıdır (`source: "Assistant"`, `status: "Draft"`); `draftId` rezervasyon
- * kimliğidir. Onay `POST /api/assistant/drafts/{id}/confirm` ile yolcu
- * bilgileri gönderilerek yapılır, ödeme normal ödeme uç noktasından geçer.
+ * Sohbet yanıtında ve konuşma geçmişindeki asistan mesajlarında `drafts`
+ * dizisi olarak gelir. Taslak bir `Reservation` kaydıdır (`source: "Assistant"`,
+ * `status: "Draft"`); `draftId` rezervasyon kimliğidir. Kart oluşturulduğu
+ * andaki durumu taşır (geçmişten gelen kart eski olabilir); güncel durum
+ * `getReservation(draftId)` ile okunur. `confirmPath` ve `paymentPath`
+ * API'nin onay ve ödeme uç noktalarıdır (`confirmAssistantDraft`,
+ * `payReservation` aynı yolları kimlikten kurar).
  * ---------------------------------------------------------------------------------------- */
 
-export type AssistantDraftSeat = {
-  seatNumber: number;
-  isWindow: boolean;
-  isSingle: boolean;
-  price: Money;
-};
+export type AssistantDraftSeat = Dto<"AssistantDraftSeatDto">;
 
-export type AssistantDraft = {
-  /** Taslak rezervasyonun kimliği; `/checkout/{draftId}` akışı bununla sürer. */
-  draftId: string;
-  pnr: string;
-  trip: ReservationTrip;
-  seats: AssistantDraftSeat[];
-  totalAmount: Money;
-  currency: string;
-  /** Koltukların tutulduğu son an (UTC). */
-  expiresAt: IsoDateTime;
-};
-
-/**
- * Ham yanıttaki `drafts` alanını kart biçimine çevirir. Alan yoksa (asistanın
- * taslak aracı henüz yayında olmayan bir API sürümü) boş dizi döner; eksik
- * alanlı öğeler atılır ki bozuk bir kart çizilmesin.
- */
-export function draftsOf(raw: { drafts?: unknown }): AssistantDraft[] {
-  if (!Array.isArray(raw.drafts)) return [];
-  return raw.drafts.filter(isAssistantDraft);
-}
-
-function isAssistantDraft(value: unknown): value is AssistantDraft {
-  if (!value || typeof value !== "object") return false;
-  const draft = value as Partial<AssistantDraft>;
-  return (
-    typeof draft.draftId === "string" &&
-    typeof draft.expiresAt === "string" &&
-    typeof draft.totalAmount === "number" &&
-    Array.isArray(draft.seats) &&
-    !!draft.trip &&
-    typeof draft.trip === "object"
-  );
-}
+export type AssistantDraft = Dto<"AssistantDraftCardDto">;
 
 /* ---------------------------------------------------------------------------------------- */
 
-type WireChatResponse = Omit<Dto<"AssistantChatResponse">, "toolCalls"> & {
+export type ChatResponse = Omit<Dto<"AssistantChatResponse">, "toolCalls"> & {
   toolCalls: ToolCall[];
-  drafts?: unknown;
 };
 
-export type ChatResponse = Omit<WireChatResponse, "drafts"> & { drafts: AssistantDraft[] };
-
-type WireMessage = Omit<Dto<"AssistantMessageDto">, "toolCalls" | "role"> & {
+/** Konuşma geçmişindeki bir mesaj. Araç çağrıları ve onay kartları asistan mesajının parçasıdır. */
+export type AssistantMessage = Omit<Dto<"AssistantMessageDto">, "toolCalls" | "role"> & {
+  /** Şema düz `string` bildirir; API yalnızca bu ikisini yazar. */
   role: "user" | "assistant";
   toolCalls: ToolCall[];
-  drafts?: unknown;
 };
-
-/** Konuşma geçmişindeki bir mesaj. Araç çağrıları asistan mesajının parçasıdır. */
-export type AssistantMessage = Omit<WireMessage, "drafts"> & { drafts: AssistantDraft[] };
 
 export type Conversation = Omit<Dto<"AssistantConversationDto">, "messages"> & {
   messages: AssistantMessage[];
@@ -122,6 +92,18 @@ export type ChatRequest = {
   message: string;
 };
 
+/**
+ * Tarayıcının bir sohbet cevabını en fazla kaç saniye bekleyeceği. Yerel model
+ * araç çağıran bir cevabı birkaç model turunda üretir; ekran kartı başka bir
+ * işle paylaşılıyorsa bu 2-3 dakikayı bulur (API tek model çağrısını 120
+ * saniyede kesip 503 döner). Varsayılan 240 saniyedir;
+ * `NEXT_PUBLIC_ASSISTANT_TIMEOUT_SECONDS` ile değiştirilir (derleme zamanı).
+ */
+export const ASSISTANT_TIMEOUT_SECONDS = (() => {
+  const configured = Number(process.env.NEXT_PUBLIC_ASSISTANT_TIMEOUT_SECONDS);
+  return Number.isFinite(configured) && configured >= 10 ? Math.round(configured) : 240;
+})();
+
 /** API'nin kabul ettiği en uzun mesaj (AssistantChatRequest doğrulayıcısı). */
 export const CHAT_MESSAGE_MAX = 2000;
 
@@ -129,7 +111,7 @@ export const ASSISTANT_ERROR = {
   /** 409: bu konuşmada bir önceki mesaj hâlâ işleniyor. */
   busy: "assistant.conversation_busy",
   conversationNotFound: "assistant.conversation_not_found",
-  /** 503: yerel model sunucusuna (Ollama) ulaşılamadı ya da zamanında cevap vermedi. */
+  /** 503: yerel model sunucusuna (Ollama) ulaşılamadı ya da model çağrısı sunucuda zaman aşımına uğradı. */
   unavailable: "assistant.ai_unavailable",
   /** 404: taslak yok, başkasının ya da asistan kaynaklı değil. */
   draftNotFound: "assistant.draft_not_found",
@@ -140,23 +122,14 @@ export const ASSISTANT_ERROR = {
  * ile istek iptal edilebilir (iptal yalnızca tarayıcıdaki beklemeyi keser,
  * sunucu cevabı üretip konuşmaya yazmış olabilir).
  */
-export async function sendChatMessage(
-  body: ChatRequest,
-  signal?: AbortSignal,
-): Promise<ChatResponse> {
-  const raw = await api.post<WireChatResponse>("/api/assistant/chat", body, { signal });
-  return { ...raw, drafts: draftsOf(raw) };
+export function sendChatMessage(body: ChatRequest, signal?: AbortSignal): Promise<ChatResponse> {
+  return api.post<ChatResponse>("/api/assistant/chat", body, { signal });
 }
 
-export async function getConversation(id: string, signal?: AbortSignal): Promise<Conversation> {
-  const raw = await api.get<Omit<Conversation, "messages"> & { messages: WireMessage[] }>(
-    `/api/assistant/conversations/${encodeURIComponent(id)}`,
-    { signal },
-  );
-  return {
-    ...raw,
-    messages: raw.messages.map((message) => ({ ...message, drafts: draftsOf(message) })),
-  };
+export function getConversation(id: string, signal?: AbortSignal): Promise<Conversation> {
+  return api.get<Conversation>(`/api/assistant/conversations/${encodeURIComponent(id)}`, {
+    signal,
+  });
 }
 
 /**

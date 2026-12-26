@@ -92,6 +92,18 @@ export type ChatRequest = {
   message: string;
 };
 
+/**
+ * Tarayıcının bir sohbet cevabını en fazla kaç saniye bekleyeceği. Yerel model
+ * araç çağıran bir cevabı birkaç model turunda üretir; ekran kartı başka bir
+ * işle paylaşılıyorsa bu 2-3 dakikayı bulur (API tek model çağrısını 120
+ * saniyede kesip 503 döner). Varsayılan 240 saniyedir;
+ * `NEXT_PUBLIC_ASSISTANT_TIMEOUT_SECONDS` ile değiştirilir (derleme zamanı).
+ */
+export const ASSISTANT_TIMEOUT_SECONDS = (() => {
+  const configured = Number(process.env.NEXT_PUBLIC_ASSISTANT_TIMEOUT_SECONDS);
+  return Number.isFinite(configured) && configured >= 10 ? Math.round(configured) : 240;
+})();
+
 /** API'nin kabul ettiği en uzun mesaj (AssistantChatRequest doğrulayıcısı). */
 export const CHAT_MESSAGE_MAX = 2000;
 
@@ -99,7 +111,7 @@ export const ASSISTANT_ERROR = {
   /** 409: bu konuşmada bir önceki mesaj hâlâ işleniyor. */
   busy: "assistant.conversation_busy",
   conversationNotFound: "assistant.conversation_not_found",
-  /** 503: yerel model sunucusuna (Ollama) ulaşılamadı ya da zamanında cevap vermedi. */
+  /** 503: yerel model sunucusuna (Ollama) ulaşılamadı ya da model çağrısı sunucuda zaman aşımına uğradı. */
   unavailable: "assistant.ai_unavailable",
   /** 404: taslak yok, başkasının ya da asistan kaynaklı değil. */
   draftNotFound: "assistant.draft_not_found",

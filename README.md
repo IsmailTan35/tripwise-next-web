@@ -11,6 +11,7 @@ Bütün ekranlar gerçek API'ye bağlıdır: giriş ve kayıt, sefer arama, kolt
 | Sefer arama sonuçları ![Sefer arama sonuçları](docs/screenshots/search-results.jpg) | Koltuk haritası ![Koltuk haritası](docs/screenshots/seat-map.jpg) |
 | Ödeme (sahte ödeme uyarısı, test kartları, geri sayım) ![Ödeme](docs/screenshots/payment.jpg) | Bilet (PNR ve bilet numaraları) ![Bilet](docs/screenshots/ticket.jpg) |
 | Asistan sohbeti (araç çağrısı görünür) ![Asistan sohbeti](docs/screenshots/assistant-chat.jpg) | Doluluk raporu ![Doluluk raporu](docs/screenshots/occupancy-report.jpg) |
+| Asistanın onay kartı (taslak, kalan süre, "Onayla") ![Onay kartı](docs/screenshots/assistant-draft-card.jpg) | |
 
 ## Akışlar
 
@@ -23,7 +24,7 @@ Bütün ekranlar gerçek API'ye bağlıdır: giriş ve kayıt, sefer arama, kolt
 
 ### Asistan
 
-`POST /api/assistant/chat` 5 ila 80 saniye sürebilir: bekleme balonu geçen süreyi sayar, istek iptal edilebilir, 120 saniyede istemci zaman aşımı mesajı çıkar. Cevabın üstünde araç çağrıları (ad, parametre özeti), altında politika kaynakları (belge, bölüm) listelenir. Sefer araması yapılan cevaplarda bağlantı, araç çağrısının parametrelerinden kurulur. Sohbet kimliği URL'de durur (`?c=`), sayfa yenilenince geçmiş yüklenir.
+`POST /api/assistant/chat` birkaç saniyeden birkaç dakikaya kadar sürebilir: bekleme balonu geçen süreyi sayar, istek iptal edilebilir, 240 saniyede (`NEXT_PUBLIC_ASSISTANT_TIMEOUT_SECONDS`) istemci zaman aşımı mesajı çıkar. API model çağrısını kendi tarafında keserse (503) "Model şu an yanıt vermedi" uyarısı ve aynı mesajı yeniden gönderme düğmesi gösterilir. Cevabın üstünde araç çağrıları (ad, parametre özeti), altında politika kaynakları (belge, bölüm) listelenir. Sefer araması yapılan cevaplarda bağlantı, araç çağrısının parametrelerinden kurulur. Sohbet kimliği URL'de durur (`?c=`), sayfa yenilenince geçmiş yüklenir.
 
 Asistan koltuk ayırırsa (`create_reservation_draft`) yanıttaki `drafts[]` her taslak için bir onay kartı taşır; `DraftReservationCard` bunu sefer, koltuklar, tutar ve kalan süreyle çizer. "Onayla" kullanıcıyı yukarıdaki yolcu ve ödeme adımlarına götürür; yolcu bilgileri `POST /api/assistant/drafts/{id}/confirm` ile gider. Ödemeyi her zaman kullanıcı yapar; arayüz asistanın metninden hiçbir işlem tetiklemez. Kart konuşma geçmişinden de geri gelir ve taslağın güncel durumunu okur: onaylanmış, ödenmiş, iptal edilmiş ya da süresi dolmuş taslakta "Onayla" düğmesi çıkmaz. Kartın veri biçimi tek yerdedir: `lib/api/assistant.ts` içindeki `AssistantDraft` (şemadaki `AssistantDraftCardDto`).
 
@@ -62,8 +63,9 @@ Arayüz `http://localhost:3100` adresinde açılır.
 |---|---|---|
 | `NEXT_PUBLIC_API_URL` | `http://localhost:5080` | API'nin tarayıcıdan erişilen adresi |
 | `NEXT_PUBLIC_API_MOCK` | boş (gerçek API) | `1` ise istekler API yerine sahte veri katmanına gider |
+| `NEXT_PUBLIC_ASSISTANT_TIMEOUT_SECONDS` | `240` | Tarayıcının bir asistan cevabını en fazla kaç saniye bekleyeceği |
 
-İkisi de `NEXT_PUBLIC_` olduğu için **derleme sırasında** pakete gömülür; değiştirince sunucuyu yeniden başlatın (Docker'da `--build-arg`).
+Hepsi `NEXT_PUBLIC_` olduğu için **derleme sırasında** pakete gömülür; değiştirince sunucuyu yeniden başlatın (Docker'da `--build-arg`).
 
 ### API olmadan çalışma (sahte veri kipi)
 

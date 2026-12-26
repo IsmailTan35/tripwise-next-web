@@ -35,6 +35,11 @@ const PATHS = {
   moon: "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z",
   monitor: "M3 5h18v11H3V5zm6 15h6m-3-4v4",
   send: "M4 12l16-8-6 16-3-7-7-1z",
+  card: "M3 6h18v12H3V6zM3 10h18M7 15h3",
+  plus: "M12 5v14M5 12h14",
+  edit: "M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4",
+  stop: "M7 7h10v10H7V7z",
+  external: "M14 5h5v5M19 5l-8 8M11 7H5v12h12v-6",
 } as const;
 
 export type IconName = keyof typeof PATHS;

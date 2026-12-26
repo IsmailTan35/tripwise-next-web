@@ -7,23 +7,28 @@ import {
   Button,
   ButtonLink,
   Card,
-  Dialog,
   EmptyState,
   ErrorState,
+  Notice,
   Skeleton,
   useToast,
 } from "@/components/ui";
-import { ApiError, getTrip, listTripSeats, type TripStatus } from "@/lib/api";
+import {
+  ApiError,
+  createReservation,
+  errorMessage,
+  getTrip,
+  listTripSeats,
+  RESERVATION_ERROR,
+  type TripStatus,
+} from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatDay, formatMoney, formatTime, toIsoDay } from "@/lib/format";
 import { useApiQuery } from "@/lib/hooks/useApiQuery";
 import {
-  beginCheckout,
-  CHECKOUT_IS_MOCK,
   HOLD_MINUTES,
   MAX_SEATS_PER_RESERVATION as MAX_SEATS,
-  type CheckoutDraft,
-} from "./checkout";
+} from "@/components/booking/reservation-ui";
 import { tripsHref } from "./search-params";
 import { SeatMap } from "./SeatMap";
 import { SeatsLeftBadge, TripTimeline } from "./TripCard";
@@ -51,7 +56,10 @@ function parseSeats(value: string | null): number[] {
  * (`GET /api/trips/{id}`, `/seats`). Seçim URL'de yaşar (`?seats=3,4`): sayfa
  * yenilenince ve giriş sayfasına gidip dönünce kaybolmaz.
  *
- * "Rezervasyona devam et" adımı HENÜZ SAHTEDİR; sınır `./checkout.ts` dosyasıdır.
+ * "Rezervasyona devam et" `POST /api/reservations` çağırır: taslak oluşur,
+ * koltuklar 10 dakika tutulur ve akış `/checkout/{id}` sayfasında sürer.
+ * Koltuk bu arada başkasınca alındıysa (409) harita yenilenir ve hangi
+ * koltuğun gittiği söylenir.
  */
 export function TripDetailView() {
   const { id } = useParams<{ id: string }>();
@@ -61,7 +69,8 @@ export function TripDetailView() {
   const toast = useToast();
   const { status: authStatus } = useAuth();
   const [submitting, setSubmitting] = useState(false);
-  const [draft, setDraft] = useState<CheckoutDraft | null>(null);
+  // 409 sonrası: denenen koltuklar ve sunucunun mesajı; harita yenilenince hangisinin gittiği hesaplanır.
+  const [conflict, setConflict] = useState<{ attempted: number[]; message: string } | null>(null);
 
   const selected = parseSeats(searchParams.get(SEATS_PARAM));
   const hrefWith = (numbers: number[]) =>
@@ -131,19 +140,34 @@ export function TripDetailView() {
       return;
     }
     setSubmitting(true);
+    setConflict(null);
     try {
-      // SINIR: buradan sonrası sahtedir (bkz. ./checkout.ts).
-      setDraft(await beginCheckout({ tripId: data.id, seats: chosen }));
+      const reservation = await createReservation({ tripId: data.id, seatNumbers: chosenNumbers });
+      router.push(`/checkout/${encodeURIComponent(reservation.id)}`);
+      // Yönlendirme sürerken düğme "yükleniyor" kalır; ikinci tıklama ikinci taslak açmasın.
+      return;
     } catch (err) {
-      toast({
-        title: "Rezervasyon başlatılamadı",
-        description: err instanceof Error ? err.message : undefined,
-        tone: "danger",
-      });
-    } finally {
-      setSubmitting(false);
+      const code = err instanceof ApiError ? err.code : undefined;
+      if (code === RESERVATION_ERROR.seatsUnavailable || code === RESERVATION_ERROR.seatsBusy) {
+        // Koltuk az önce alındı: haritayı yenile; giden koltuklar aşağıda adıyla gösterilir.
+        setConflict({ attempted: chosenNumbers, message: errorMessage(err) });
+        seats.reload();
+        trip.reload();
+      } else {
+        toast({ title: "Rezervasyon başlatılamadı", description: errorMessage(err), tone: "danger" });
+        if (err instanceof ApiError && err.kind === "conflict") seats.reload();
+      }
     }
+    setSubmitting(false);
   };
+
+  // Yenilenen haritada artık boş olmayan, az önce denenmiş koltuklar.
+  const lostSeats =
+    conflict && !seats.loading
+      ? conflict.attempted.filter(
+          (number) => seats.data?.find((seat) => seat.number === number)?.status !== "Available",
+        )
+      : [];
   const backHref = tripsHref({
     origin: data.origin.city,
     destination: data.destination.city,
@@ -200,6 +224,30 @@ export function TripDetailView() {
             {closedReason ??
               `En çok ${MAX_SEATS} koltuk seçebilirsiniz. Tekli koltuklar ve cam kenarları haritada işaretlidir.`}
           </p>
+          {conflict && (
+            <Notice
+              tone="warn"
+              className="mb-5"
+              title={
+                seats.loading
+                  ? "Koltuk haritası yenileniyor…"
+                  : lostSeats.length > 0
+                    ? `${lostSeats.join(", ")} numaralı ${lostSeats.length > 1 ? "koltuklar" : "koltuk"} az önce başkası tarafından alındı`
+                    : "Seçtiğiniz koltuklar şu anda başka bir işlemde"
+              }
+              action={
+                <Button size="sm" onClick={() => setConflict(null)}>
+                  Tamam
+                </Button>
+              }
+            >
+              {seats.loading
+                ? conflict.message
+                : lostSeats.length > 0
+                  ? "Rezervasyon oluşturulmadı. Harita yenilendi; lütfen başka koltuk seçip yeniden deneyin."
+                  : `${conflict.message} Harita yenilendi; yeniden deneyebilirsiniz.`}
+            </Notice>
+          )}
           <SeatMap
             seats={seats.data}
             layout={data.busLayout}
@@ -249,42 +297,12 @@ export function TripDetailView() {
           >
             {authStatus === "anonymous" ? "Giriş yapıp devam et" : "Rezervasyona devam et"}
           </Button>
-          {CHECKOUT_IS_MOCK && (
-            <p className="mt-2 text-center text-xs text-muted">
-              Bu adım henüz sahte: koltuklar tutulmaz, ödeme alınmaz.
-            </p>
-          )}
+          <p className="mt-2 text-center text-xs text-muted">
+            Devam edince koltuklar {HOLD_MINUTES} dakika sizin için tutulur.
+          </p>
         </Card>
       </div>
 
-      <Dialog
-        open={!!draft}
-        onClose={() => setDraft(null)}
-        title="Rezervasyon taslağı"
-        description="Sahte adım: API'ye istek gönderilmedi."
-        footer={<Button onClick={() => setDraft(null)}>Koltuk seçimine dön</Button>}
-      >
-        {draft && (
-          <div className="flex flex-col gap-3 p-4 text-sm">
-            <Badge tone="warn" icon="info" className="self-start">
-              Koltuklar tutulmadı
-            </Badge>
-            <p>
-              <span className="font-semibold">Koltuklar:</span>{" "}
-              <span className="font-mono">{draft.seatNumbers.join(", ")}</span>
-            </p>
-            <p>
-              <span className="font-semibold">Toplam:</span>{" "}
-              <span className="font-mono">{formatMoney(draft.totalPrice)}</span>
-            </p>
-            <p className="text-muted">
-              Rezervasyon uç noktası hazır olduğunda bu adım koltukları {HOLD_MINUTES} dakikalığına
-              (bu örnekte {formatTime(draft.expiresAt)} saatine kadar) tutacak ve yolcu bilgisi ile
-              ödeme adımına geçecek. Şimdilik seçiminiz yalnızca bu tarayıcıda duruyor.
-            </p>
-          </div>
-        )}
-      </Dialog>
     </div>
   );
 }

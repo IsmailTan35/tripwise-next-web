@@ -513,6 +513,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    CompanyId?: string;
+                    TripId?: string;
+                    Status?: components["schemas"]["ReservationStatus"];
+                    Page?: number | string;
+                    PageSize?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PagedResultOfReservationDto"];
+                        "application/json": components["schemas"]["PagedResultOfReservationDto"];
+                        "text/json": components["schemas"]["PagedResultOfReservationDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/routes": {
         parameters: {
             query?: never;
@@ -1138,6 +1199,133 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assistant/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AssistantChatRequest"];
+                    "text/json": components["schemas"]["AssistantChatRequest"];
+                    "application/*+json": components["schemas"]["AssistantChatRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AssistantChatResponse"];
+                        "application/json": components["schemas"]["AssistantChatResponse"];
+                        "text/json": components["schemas"]["AssistantChatResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/conversations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AssistantConversationDto"];
+                        "application/json": components["schemas"]["AssistantConversationDto"];
+                        "text/json": components["schemas"]["AssistantConversationDto"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/register": {
         parameters: {
             query?: never;
@@ -1730,6 +1918,478 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Status?: components["schemas"]["ReservationStatus"];
+                    Page?: number | string;
+                    PageSize?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PagedResultOfReservationDto"];
+                        "application/json": components["schemas"]["PagedResultOfReservationDto"];
+                        "text/json": components["schemas"]["PagedResultOfReservationDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateReservationRequest"];
+                    "text/json": components["schemas"]["CreateReservationRequest"];
+                    "application/*+json": components["schemas"]["CreateReservationRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ReservationDto"];
+                        "application/json": components["schemas"]["ReservationDto"];
+                        "text/json": components["schemas"]["ReservationDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reservations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ReservationDto"];
+                        "application/json": components["schemas"]["ReservationDto"];
+                        "text/json": components["schemas"]["ReservationDto"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reservations/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConfirmReservationRequest"];
+                    "text/json": components["schemas"]["ConfirmReservationRequest"];
+                    "application/*+json": components["schemas"]["ConfirmReservationRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ReservationDto"];
+                        "application/json": components["schemas"]["ReservationDto"];
+                        "text/json": components["schemas"]["ReservationDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reservations/{id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PayReservationRequest"];
+                    "text/json": components["schemas"]["PayReservationRequest"];
+                    "application/*+json": components["schemas"]["PayReservationRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PaymentDto"];
+                        "application/json": components["schemas"]["PaymentDto"];
+                        "text/json": components["schemas"]["PaymentDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Payment Required */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reservations/{id}/cancellation-quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RefundQuoteDto"];
+                        "application/json": components["schemas"]["RefundQuoteDto"];
+                        "text/json": components["schemas"]["RefundQuoteDto"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reservations/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["CancelReservationRequest"];
+                    "text/json": null | components["schemas"]["CancelReservationRequest"];
+                    "application/*+json": null | components["schemas"]["CancelReservationRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ReservationCancellationDto"];
+                        "application/json": components["schemas"]["ReservationCancellationDto"];
+                        "text/json": components["schemas"]["ReservationCancellationDto"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -2556,6 +3216,70 @@ export interface components {
             /** Format: uuid */
             companyId: null | string;
         };
+        AssistantChatRequest: {
+            /** Format: uuid */
+            conversationId?: null | string;
+            message?: string;
+        };
+        AssistantChatResponse: {
+            /** Format: uuid */
+            conversationId: string;
+            /** Format: uuid */
+            messageId: string;
+            answer: string;
+            toolCalls: components["schemas"]["AssistantToolCallDto"][];
+            sources: components["schemas"]["KnowledgeSource"][];
+            routing: components["schemas"]["AssistantRoutingDto"];
+            usage: components["schemas"]["AssistantUsageDto"];
+            guardrails: string[];
+        };
+        AssistantConversationDto: {
+            /** Format: uuid */
+            id: string;
+            title: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastMessageAt: string;
+            messages: components["schemas"]["AssistantMessageDto"][];
+        };
+        AssistantMessageDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            sequence: number | string;
+            role: string;
+            content: string;
+            /** Format: date-time */
+            createdAt: string;
+            toolCalls: components["schemas"]["AssistantToolCallDto"][];
+            sources: components["schemas"]["KnowledgeSource"][];
+            routing: null | components["schemas"]["AssistantRoutingDto"];
+            guardrails: string[];
+        };
+        AssistantRoutingDto: {
+            tier: string;
+            model: string;
+            reason: string;
+        };
+        AssistantToolCallDto: {
+            name: string;
+            arguments: components["schemas"]["JsonElement"];
+            succeeded: boolean;
+            summary: string;
+        };
+        AssistantUsageDto: {
+            /** Format: int32 */
+            modelCalls: number | string;
+            /** Format: int32 */
+            promptTokens: number | string;
+            /** Format: int32 */
+            completionTokens: number | string;
+            /** Format: int64 */
+            latencyMs: number | string;
+            /** Format: double */
+            estimatedCost: number | string;
+        };
         AuthResponse: {
             accessToken: string;
             refreshToken: string;
@@ -2579,11 +3303,19 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        CancelReservationRequest: {
+            reason?: null | string;
+        };
         CompanyDto: {
             /** Format: uuid */
             id: string;
             slug: string;
             name: string;
+        };
+        ConfirmReservationRequest: {
+            passengers: null | components["schemas"]["PassengerInput"][];
+            contactEmail?: null | string;
+            contactPhone?: null | string;
         };
         CreateBusRequest: {
             /** Format: uuid */
@@ -2600,6 +3332,11 @@ export interface components {
             slug?: null | string;
             supportEmail?: null | string;
             supportPhone?: null | string;
+        };
+        CreateReservationRequest: {
+            /** Format: uuid */
+            tripId: string;
+            seatNumbers: null | (number | string)[];
         };
         CreateRouteRequest: {
             /** Format: uuid */
@@ -2622,6 +3359,7 @@ export interface components {
             /** Format: double */
             singleSeatSurcharge?: number | string;
         };
+        Gender: number;
         IngestedDocument: {
             fileName: string;
             status: components["schemas"]["IngestionStatus"];
@@ -2649,6 +3387,7 @@ export interface components {
             documents: components["schemas"]["IngestedDocument"][];
         };
         IngestionStatus: number;
+        JsonElement: unknown;
         KnowledgeAnswer: {
             answer: string;
             answered: boolean;
@@ -2727,6 +3466,15 @@ export interface components {
             /** Format: int32 */
             totalCount: number | string;
         };
+        PagedResultOfReservationDto: {
+            items: components["schemas"]["ReservationDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+        };
         PagedResultOfRouteDto: {
             items: components["schemas"]["RouteDto"][];
             /** Format: int32 */
@@ -2753,6 +3501,39 @@ export interface components {
             pageSize: number | string;
             /** Format: int32 */
             totalCount: number | string;
+        };
+        PassengerInput: {
+            /** Format: int32 */
+            seatNumber: number | string;
+            firstName: null | string;
+            lastName: null | string;
+            gender?: components["schemas"]["Gender"];
+            identityNumber?: null | string;
+            /** Format: date */
+            birthDate?: null | string;
+        };
+        PaymentDto: {
+            /** Format: uuid */
+            paymentId: string;
+            status: components["schemas"]["PaymentStatus"];
+            /** Format: double */
+            amount: number | string;
+            currency: string;
+            provider: string;
+            providerReference: null | string;
+            /** Format: date-time */
+            completedAt: null | string;
+            reservation: components["schemas"]["ReservationDto"];
+        };
+        PaymentStatus: number;
+        PayReservationRequest: {
+            cardNumber: null | string;
+            cardHolderName: null | string;
+            /** Format: int32 */
+            expiryMonth: number | string;
+            /** Format: int32 */
+            expiryYear: number | string;
+            cvv: null | string;
         };
         PolicyChunkHit: {
             content: string;
@@ -2787,10 +3568,85 @@ export interface components {
         RefreshRequest: {
             refreshToken: null | string;
         };
+        RefundQuoteDto: {
+            /** Format: double */
+            paidAmount: number | string;
+            /** Format: double */
+            deductionPercent: number | string;
+            /** Format: double */
+            deductionAmount: number | string;
+            /** Format: double */
+            refundAmount: number | string;
+            /** Format: int32 */
+            hoursBeforeDeparture: number | string;
+            currency: string;
+        };
         RegisterRequest: {
             fullName: null | string;
             email: null | string;
             password: null | string;
+        };
+        ReservationCancellationDto: {
+            reservation: components["schemas"]["ReservationDto"];
+            refund: null | components["schemas"]["RefundQuoteDto"];
+        };
+        ReservationDto: {
+            /** Format: uuid */
+            id: string;
+            pnr: string;
+            /** Format: uuid */
+            userId: string;
+            status: components["schemas"]["ReservationStatus"];
+            source: components["schemas"]["ReservationSource"];
+            trip: components["schemas"]["ReservationTripDto"];
+            items: components["schemas"]["ReservationItemDto"][];
+            /** Format: double */
+            totalAmount: number | string;
+            currency: string;
+            /** Format: date-time */
+            expiresAt: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            confirmedAt: null | string;
+            /** Format: date-time */
+            cancelledAt: null | string;
+            /** Format: double */
+            refundedAmount: number | string;
+            contactEmail: null | string;
+            contactPhone: null | string;
+        };
+        ReservationItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tripSeatId: string;
+            /** Format: int32 */
+            seatNumber: number | string;
+            isWindow: boolean;
+            isSingle: boolean;
+            /** Format: double */
+            price: number | string;
+            passenger: null | components["schemas"]["ReservationPassengerDto"];
+            ticketNumber: null | string;
+        };
+        ReservationPassengerDto: {
+            firstName: string;
+            lastName: string;
+            gender: components["schemas"]["Gender"];
+        };
+        ReservationSource: number;
+        ReservationStatus: number;
+        ReservationTripDto: {
+            /** Format: uuid */
+            id: string;
+            company: components["schemas"]["TripCompanyDto"];
+            origin: components["schemas"]["TripStopDto"];
+            destination: components["schemas"]["TripStopDto"];
+            /** Format: date-time */
+            departureAt: string;
+            /** Format: date-time */
+            arrivalAt: string;
         };
         RouteDetailDto: {
             route: components["schemas"]["RouteDto"];

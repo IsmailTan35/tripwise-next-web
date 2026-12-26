@@ -42,6 +42,7 @@ export type RouteDef = {
 export const ROUTES: RouteDef[] = [
   { href: "/", label: "Sefer ara", access: "public", icon: "search", activeOn: ["/trips"] },
   { href: "/trips", label: "Seferler", access: "public", nav: false },
+  { href: "/checkout", label: "Rezervasyon", access: "auth", nav: false },
   { href: "/tickets", label: "Biletlerim", access: "auth", icon: "ticket" },
   { href: "/assistant", label: "Asistan", access: "auth", icon: "sparkle" },
   { href: "/admin", label: "Yönetim", access: ["CompanyAdmin", "Admin"], icon: "sliders" },

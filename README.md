@@ -1,8 +1,35 @@
 # tripwise-next-web
 
-TripWise'ın arayüzü: otobüs seferi arama, koltuk seçimi, (yakında) rezervasyon, AI seyahat asistanı ve firma yönetimi.
+TripWise'ın arayüzü: otobüs seferi arama, koltuk seçimi, rezervasyon ve (sahte) ödeme, biletlerim, AI seyahat asistanı ve firma yönetimi.
 
-**Gerçek API'ye bağlı olanlar:** giriş, kayıt, çıkış, oturum yenileme, durak ve firma listeleri, sefer arama (süzgeçler, sayfalama), sefer ayrıntısı, koltuk haritası. **Henüz sahte olanlar:** koltuk haritasındaki "Rezervasyona devam et" adımı (`components/trips/checkout.ts`; arayüzde "sahte adım" diye yazar), biletlerim, asistan ve yönetim sayfaları. Next.js 16 (App Router), React 19, TypeScript (strict), Tailwind CSS 4.
+Bütün ekranlar gerçek API'ye bağlıdır: giriş ve kayıt, sefer arama, koltuk haritası, rezervasyon (koltuk tutma, yolcu bilgileri, ödeme), biletlerim (liste, ayrıntı, iade tutarı gösterilerek iptal), asistan sohbeti ve yönetim (sefer yönetimi, doluluk raporu, rezervasyon, otobüs ve güzergâh listeleri). Ödeme sahtedir: API gerçek bir ödeme sağlayıcısına bağlı değildir, ekranda test kartları listelenir. Next.js 16 (App Router), React 19, TypeScript (strict), Tailwind CSS 4.
+
+## Ekranlar
+
+| | |
+|---|---|
+| Sefer arama sonuçları ![Sefer arama sonuçları](docs/screenshots/search-results.jpg) | Koltuk haritası ![Koltuk haritası](docs/screenshots/seat-map.jpg) |
+| Ödeme (sahte ödeme uyarısı, test kartları, geri sayım) ![Ödeme](docs/screenshots/payment.jpg) | Bilet (PNR ve bilet numaraları) ![Bilet](docs/screenshots/ticket.jpg) |
+| Asistan sohbeti (araç çağrısı görünür) ![Asistan sohbeti](docs/screenshots/assistant-chat.jpg) | Doluluk raporu ![Doluluk raporu](docs/screenshots/occupancy-report.jpg) |
+
+## Akışlar
+
+### Rezervasyon ve ödeme
+
+1. Koltuk haritasında "Rezervasyona devam et" `POST /api/reservations` çağırır; API koltukları 10 dakika tutar ve taslak döner. Koltuk o arada alınmışsa (409) harita yenilenir ve hangi koltuğun gittiği yazılır.
+2. `/checkout/{id}` sayfası adımı **rezervasyonun API'deki durumundan** türetir (Draft: yolcu bilgileri, PendingPayment: ödeme, Confirmed: bilet, Expired/Cancelled: süre doldu). Sayfa yenilense de kullanıcı doğru adımda kalır. Geri sayım `expiresAt` alanından hesaplanır; süre dolunca aramaya dönüş sunulur.
+3. Ödeme `Idempotency-Key` başlığı ister. Anahtarın yaşam döngüsü tek dosyadadır: `components/booking/payment-attempt.ts`. Bir **ödeme denemesi** (rezervasyon + kart gövdesi) için anahtar bir kez üretilir; çift tıklama, ağ hatası, 503 ve 409 "işlem sürüyor" yanıtlarında **aynı anahtar** yeniden gönderilir, böylece para iki kez çekilmez. Kesin yanıtta (402 ret, 422) ya da kart bilgisi değişince yeni deneme, yani yeni anahtar başlar. Ekran anahtarın ilk sekiz karakterini ve kaçıncı gönderim olduğunu gösterir.
+4. 402 (ret), 503 (sağlayıcı yanıt vermedi) ve 409 (işlem sürüyor) ayrı uyarılarla gösterilir.
+
+### Asistan
+
+`POST /api/assistant/chat` 5 ila 80 saniye sürebilir: bekleme balonu geçen süreyi sayar, istek iptal edilebilir, 120 saniyede istemci zaman aşımı mesajı çıkar. Cevabın üstünde araç çağrıları (ad, parametre özeti), altında politika kaynakları (belge, bölüm) listelenir. Sefer araması yapılan cevaplarda bağlantı, araç çağrısının parametrelerinden kurulur. Sohbet kimliği URL'de durur (`?c=`), sayfa yenilenince geçmiş yüklenir.
+
+Asistan rezervasyon taslağı döndürürse `DraftReservationCard` gösterilir; "Onayla" kullanıcıyı yukarıdaki yolcu ve ödeme adımlarına götürür. Ödemeyi her zaman kullanıcı yapar; arayüz asistanın metninden hiçbir işlem tetiklemez. Kartın veri biçimi tek yerdedir: `lib/api/assistant.ts` içindeki `AssistantDraft` ve `draftsOf`.
+
+### Yönetim
+
+Firma yöneticisi yalnızca kendi firmasını, Admin firma seçerek hepsini görür. Sefer güncelleme isteğinde `rowVersion` gönderilir; kayıt o arada değişmişse (409) form "kayıt başka biri tarafından değişti" uyarısını ve "Güncel kaydı yükle" düğmesini gösterir. Doluluk raporu tarih aralığı alır (en çok 366 gün); çubuk grafik kütüphanesiz, CSS ile çizilir ve aynı veri tabloda da durur. Otobüs ve güzergâh ekranları şimdilik salt okunur listedir.
 
 API ayrı bir repodadır (`tripwise-api`, .NET 10) ve `http://localhost:5080` adresinde çalışır. Arayüz **3100** portunu kullanır.
 
@@ -44,7 +71,7 @@ Arayüz `http://localhost:3100` adresinde açılır.
 $env:NEXT_PUBLIC_API_MOCK = "1"; npm run dev
 ```
 
-Sahte katman (`lib/api/mock/`) istemci katmanının **arkasında** durur: `fetch` yerine geçer ve gerçek `Response` döndürür. Sayfalar, oturum sağlayıcısı, 401 yenilemesi ve hata çevirisi farkı bilmez. Kapsamı: sağlık, giriş/kayıt/yenileme/çıkış/`me`, duraklar, firmalar, sefer arama, sefer ayrıntısı, koltuk listesi. Diğer uç noktalar 404 `ProblemDetails` döner. Yanıt biçimleri gerçek API'yle aynı tiplerden derlenir; veri ise farklıdır (her hatta sefer vardır, koltukların bir kısmı dolu gelir). Veri, ROADMAP'teki örnek evrene uyar (üç firma, sekiz şehir, 30 günlük sefer, İzmir–Ankara'da her akşam 500 TL altı bir sefer) ve sabit tohumla üretildiği için her yüklemede aynıdır.
+Sahte katman (`lib/api/mock/`) istemci katmanının **arkasında** durur: `fetch` yerine geçer ve gerçek `Response` döndürür. Sayfalar, oturum sağlayıcısı, 401 yenilemesi ve hata çevirisi farkı bilmez. Kapsamı: sağlık, giriş/kayıt/yenileme/çıkış/`me`, duraklar, firmalar, sefer arama, sefer ayrıntısı, koltuk listesi. Diğer uç noktalar (rezervasyon, ödeme, asistan, yönetim) 404 `ProblemDetails` döner; bu ekranlar sahte kipte hata durumunu gösterir, denemek için gerçek API gerekir. Yanıt biçimleri gerçek API'yle aynı tiplerden derlenir; veri ise farklıdır (her hatta sefer vardır, koltukların bir kısmı dolu gelir). Veri, ROADMAP'teki örnek evrene uyar (üç firma, sekiz şehir, 30 günlük sefer, İzmir–Ankara'da her akşam 500 TL altı bir sefer) ve sabit tohumla üretildiği için her yüklemede aynıdır.
 
 Deneme hesapları (yalnızca sahte kipte; giriş sayfası tek tıkla doldurur): `yolcu@tripwise.test`, `firma@tripwise.test`, `admin@tripwise.test`. Parola `lib/api/mock/data.ts` içindeki `MOCK_PASSWORD` sabitidir.
 
@@ -67,21 +94,28 @@ app/                      Rotalar. Sayfa dosyaları incedir: başlık + ilgili g
   globals.css             Tasarım belirteçleri (renk, yazı, boşluk, köşe) ve .ticket-* stilleri
   page.tsx                Ana sayfa: sefer arama formu
   trips/                  Sonuç listesi (/trips?origin=..) ve koltuk seçimi (/trips/[id])
+  checkout/[id]/          Rezervasyonu tamamlama: yolcu bilgileri ve ödeme
   login/ register/        Giriş ve kayıt
-  tickets/ assistant/ admin/   Yer tutucu sayfalar (dalga 3)
+  tickets/                Biletlerim (liste) ve bilet ayrıntısı (/tickets/[id])
+  assistant/              Asistan sohbeti
+  admin/                  Yönetim: seferler, occupancy/, reservations/, buses/, routes/
 components/
   ui/                     Ortak bileşenler: Button, Field/Input/Select, DatePicker, Card/TicketCard,
                           Badge, Table, Pagination, Dialog, Toast, EmptyState, ErrorState, Skeleton ...
   shell/                  AppShell (üst gezinme), RouteGuard, UserMenu, ThemeToggle, ApiStatusBanner, Page
   auth/                   LoginForm, RegisterForm
-  trips/                  SearchForm, TripResults, TripFilters, TripCard, SeatMap, TripDetailView,
-                          checkout.ts (rezervasyon sınırı: şimdilik sahte)
-  assistant/              Sohbet düzeninin görsel iskeleti (mesaj, araç çağrısı, kaynak, taslak kartı)
+  trips/                  SearchForm, TripResults, TripFilters, TripCard, SeatMap, TripDetailView
+  booking/                CheckoutView, PassengerStep, PaymentStep,
+                          payment-attempt.ts (Idempotency-Key yaşam döngüsü)
+  tickets/                TicketList, TicketDetail (iade tutarı ve iptal)
+  assistant/              AssistantChat, MessageBubble, ToolCallIndicator, SourceList,
+                          DraftReservationCard, Composer
+  admin/                  TripsAdmin, TripFormDialog, OccupancyReport, ReservationsAdmin, FleetLists
 lib/
   nav.ts                  ROTA TABLOSU: gezinme öğeleri ve erişim kuralları tek yerde
   api/                    Tipli API istemcisi (aşağıda)
   auth/                   AuthProvider ve useAuth
-  hooks/                  useApiQuery (GET isteğini bileşene bağlar), useToday
+  hooks/                  useApiQuery (GET isteğini bileşene bağlar), useToday, useNow (geri sayım)
   format.ts               Saat/tarih (Europe/Istanbul), para, süre biçimleri
   validation.ts           Form doğrulama yardımcıları
   theme.ts, cn.ts

@@ -1,5 +1,8 @@
-import { Icon, Spinner } from "@/components/ui";
-import type { ToolCall, ToolName } from "@/lib/api";
+import Link from "next/link";
+import { Icon } from "@/components/ui";
+import { TIME_WINDOWS, type ToolCall, type ToolName } from "@/lib/api";
+import { isIsoDay } from "@/lib/format";
+import { tripsHref } from "@/components/trips/search-params";
 
 const TOOL_LABELS: Record<ToolName, string> = {
   search_trips: "Sefer arandı",
@@ -10,34 +13,102 @@ const TOOL_LABELS: Record<ToolName, string> = {
 };
 
 function formatArgument(value: unknown): string {
-  return Array.isArray(value) ? value.join(", ") : String(value);
+  if (Array.isArray(value)) return value.join(", ");
+  if (value !== null && typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+const text = (value: unknown): string | undefined =>
+  typeof value === "string" && value.trim() ? value.trim() : undefined;
+
+/**
+ * Araç çağrısından uygulama içi bağlantı üretir. Yanıt sefer kimliklerini
+ * yapılandırılmış olarak taşımaz; bağlantı modelin METNİNDEN değil, aracın
+ * PARAMETRELERİNDEN kurulur: arama aynı süzgeçlerle sonuç sayfasında açılır,
+ * koltuk listesi o seferin koltuk haritasına gider.
+ */
+export function toolCallLink(call: ToolCall): { href: string; label: string } | null {
+  if (!call.succeeded || !call.arguments) return null;
+  const args = call.arguments;
+
+  if (call.name === "search_trips") {
+    const origin = text(args.origin_city);
+    const destination = text(args.destination_city);
+    const date = text(args.date);
+    if (!origin || !destination || !isIsoDay(date)) return null;
+    const maxPrice = Number(args.max_price);
+    return {
+      label: "Bu seferleri listede aç",
+      href: tripsHref({
+        origin,
+        destination,
+        date,
+        timeWindow: TIME_WINDOWS.find((w) => w.value === args.time_window)?.value,
+        maxPrice: Number.isFinite(maxPrice) && maxPrice > 0 ? maxPrice : undefined,
+        company: text(args.company),
+      }),
+    };
+  }
+
+  if (call.name === "list_seats" || call.name === "create_reservation_draft") {
+    const tripId = text(args.trip_id);
+    if (!tripId) return null;
+    return { label: "Koltuk haritasını aç", href: `/trips/${encodeURIComponent(tripId)}` };
+  }
+
+  return null;
 }
 
 /**
- * Asistanın yaptığı araç çağrısının göstergesi: hangi araç, hangi
- * parametrelerle, sonuç ne. Kullanıcı modelin ne yaptığını görsün diye
- * parametreler gizlenmez.
+ * Asistanın yaptığı araç çağrısı: hangi araç, hangi parametrelerle, sonucun
+ * tek satırlık özeti. Kullanıcı modelin ne yaptığını görsün diye parametreler
+ * gizlenmez.
  */
 export function ToolCallIndicator({ call }: { call: ToolCall }) {
-  const args = Object.entries(call.arguments).filter(([, value]) => value !== null && value !== "");
+  const args = Object.entries(call.arguments ?? {}).filter(
+    ([, value]) => value !== null && value !== undefined && value !== "",
+  );
+  const link = toolCallLink(call);
   return (
-    <div className="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-dashed border-line bg-raised/50 px-2.5 py-1.5 text-xs text-muted">
-      {call.status === "running" ? (
-        <Spinner size={12} />
-      ) : (
+    <div className="flex max-w-full flex-col gap-1.5 rounded-md border border-dashed border-line bg-raised/50 px-2.5 py-2 text-xs text-muted">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <Icon
-          name={call.status === "failed" ? "alert" : "wrench"}
+          name={call.succeeded ? "wrench" : "alert"}
           size={13}
-          className={call.status === "failed" ? "text-danger" : "text-route"}
+          className={call.succeeded ? "text-route" : "text-danger"}
         />
-      )}
-      <span className="font-semibold text-fg">{TOOL_LABELS[call.name] ?? call.name}</span>
-      <code className="font-mono text-[0.7rem]">{call.name}</code>
-      {args.map(([key, value]) => (
-        <span key={key} className="rounded-sm bg-surface px-1.5 py-0.5 font-mono text-[0.7rem]">
-          {key}: {formatArgument(value)}
+        <span className="font-semibold text-fg">
+          {TOOL_LABELS[call.name as ToolName] ?? "Araç çağrıldı"}
         </span>
-      ))}
+        <code className="font-mono text-[0.7rem]">{call.name}</code>
+        {!call.succeeded && <span className="font-semibold text-danger">başarısız</span>}
+      </div>
+      {args.length > 0 && (
+        <ul aria-label="Parametreler" className="flex flex-wrap gap-1">
+          {args.map(([key, value]) => (
+            <li
+              key={key}
+              className="max-w-full rounded-sm bg-surface px-1.5 py-0.5 font-mono text-[0.7rem] break-words"
+            >
+              {key}: {formatArgument(value)}
+            </li>
+          ))}
+        </ul>
+      )}
+      {(call.summary || link) && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {call.summary && <span>{call.summary}</span>}
+          {link && (
+            <Link
+              href={link.href}
+              className="inline-flex items-center gap-1 font-semibold text-route underline-offset-2 hover:underline"
+            >
+              {link.label}
+              <Icon name="arrowRight" size={12} />
+            </Link>
+          )}
+        </p>
+      )}
     </div>
   );
 }

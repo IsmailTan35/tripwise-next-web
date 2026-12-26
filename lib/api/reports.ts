@@ -1,21 +1,14 @@
-/** Rapor uç noktaları. Doluluk raporu ekranı dalga 3'te yazılacak. */
+/** Rapor uç noktaları. */
 
 import { api } from "./client";
-import type { IsoDay } from "./types";
+import type { Dto, IsoDay } from "./types";
 
-/** Ön taslak: güzergâh bazında doluluk (T-SQL view / stored procedure çıktısı). */
-export type RouteOccupancyRow = {
-  routeId: string;
-  originCity: string;
-  destinationCity: string;
-  companyId: string;
-  companyName: string;
-  tripCount: number;
-  totalSeats: number;
-  soldSeats: number;
-  /** 0–1 arası. */
-  occupancyRate: number;
-};
+/**
+ * Güzergâh bazında doluluk (T-SQL view + stored procedure çıktısı). Şema
+ * alanları isteğe bağlı bildirir; yanıtta hepsi doludur. `occupancyRate`
+ * 0-1 arası orandır (satılan / toplam koltuk).
+ */
+export type RouteOccupancyRow = Required<Dto<"RouteOccupancyRow">>;
 
 export type RouteOccupancyQuery = {
   from: IsoDay;
@@ -23,6 +16,9 @@ export type RouteOccupancyQuery = {
   /** Admin için isteğe bağlı; CompanyAdmin yalnızca kendi firmasını görür. */
   companyId?: string;
 };
+
+/** API'nin kabul ettiği en uzun tarih aralığı (gün); RouteOccupancyQueryValidator ile aynı. */
+export const OCCUPANCY_MAX_RANGE_DAYS = 366;
 
 export function getRouteOccupancy(
   query: RouteOccupancyQuery,

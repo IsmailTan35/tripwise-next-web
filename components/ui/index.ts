@@ -8,6 +8,7 @@ export { EmptyState } from "./EmptyState";
 export { ErrorState } from "./ErrorState";
 export { Field, Input, Select } from "./Field";
 export { Icon, type IconName } from "./Icon";
+export { Notice, type NoticeTone } from "./Notice";
 export { Pagination } from "./Pagination";
 export { Segmented } from "./Segmented";
 export { Skeleton, SkeletonList } from "./Skeleton";

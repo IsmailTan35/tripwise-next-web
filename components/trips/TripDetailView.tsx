@@ -1,35 +1,72 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
   Badge,
   Button,
   ButtonLink,
   Card,
+  Dialog,
   EmptyState,
   ErrorState,
   Skeleton,
   useToast,
 } from "@/components/ui";
-import { ApiError, getTrip, listTripSeats } from "@/lib/api";
-import { formatDay, formatMoney, toIsoDay } from "@/lib/format";
+import { ApiError, getTrip, listTripSeats, type TripStatus } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { formatDay, formatMoney, formatTime, toIsoDay } from "@/lib/format";
 import { useApiQuery } from "@/lib/hooks/useApiQuery";
+import {
+  beginCheckout,
+  CHECKOUT_IS_MOCK,
+  HOLD_MINUTES,
+  MAX_SEATS_PER_RESERVATION as MAX_SEATS,
+  type CheckoutDraft,
+} from "./checkout";
 import { tripsHref } from "./search-params";
 import { SeatMap } from "./SeatMap";
 import { SeatsLeftBadge, TripTimeline } from "./TripCard";
 
-const MAX_SEATS = 5;
+const SEATS_PARAM = "seats";
+
+/** Satışa kapalı sefer durumlarının açıklaması; "Scheduled" satışa açıktır. */
+const CLOSED_STATUS: Partial<Record<TripStatus, string>> = {
+  Departed: "Bu sefer kalkmış; koltuk seçimi kapalı.",
+  Completed: "Bu sefer tamamlanmış; koltuk seçimi kapalı.",
+  Cancelled: "Bu sefer iptal edilmiş; koltuk seçimi kapalı.",
+};
+
+/** "?seats=3,4" -> [3, 4]; bozuk ve yinelenen değerler atılır, sınır uygulanır. */
+function parseSeats(value: string | null): number[] {
+  const numbers = (value ?? "")
+    .split(",")
+    .map(Number)
+    .filter((n) => Number.isInteger(n) && n > 0);
+  return [...new Set(numbers)].sort((a, b) => a - b).slice(0, MAX_SEATS);
+}
 
 /**
- * Sefer ayrıntısı ve koltuk seçimi. Dalga 0'da seçim yalnızca yereldir;
- * "rezervasyona devam" adımı (koltuk tutma, yolcu bilgisi, ödeme) dalga 3'te
- * `web-booking` oturumunda bu görünümün üzerine yazılacak.
+ * Sefer ayrıntısı ve koltuk seçimi. Sefer ve koltuklar API'den gelir
+ * (`GET /api/trips/{id}`, `/seats`). Seçim URL'de yaşar (`?seats=3,4`): sayfa
+ * yenilenince ve giriş sayfasına gidip dönünce kaybolmaz.
+ *
+ * "Rezervasyona devam et" adımı HENÜZ SAHTEDİR; sınır `./checkout.ts` dosyasıdır.
  */
 export function TripDetailView() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const toast = useToast();
-  const [selected, setSelected] = useState<number[]>([]);
+  const { status: authStatus } = useAuth();
+  const [submitting, setSubmitting] = useState(false);
+  const [draft, setDraft] = useState<CheckoutDraft | null>(null);
+
+  const selected = parseSeats(searchParams.get(SEATS_PARAM));
+  const hrefWith = (numbers: number[]) =>
+    numbers.length ? `${pathname}?${SEATS_PARAM}=${numbers.join(",")}` : pathname;
+  const setSelected = (numbers: number[]) => router.replace(hrefWith(numbers), { scroll: false });
 
   const trip = useApiQuery(`trip:${id}`, (signal) => getTrip(id, signal));
   const seats = useApiQuery(`seats:${id}`, (signal) => listTripSeats(id, signal));
@@ -77,8 +114,36 @@ export function TripDetailView() {
   }
 
   const data = trip.data;
-  const chosen = seats.data.filter((seat) => selected.includes(seat.number));
+  const closedReason = CLOSED_STATUS[data.status];
+  // URL'deki seçimden yalnızca hâlâ boş olan koltuklar geçerlidir (başkası almış olabilir).
+  const chosen = seats.data.filter(
+    (seat) => selected.includes(seat.number) && seat.status === "Available",
+  );
+  const chosenNumbers = chosen.map((seat) => seat.number);
   const total = chosen.reduce((sum, seat) => sum + seat.price, 0);
+  // İlk ve son durak üstteki şeritte zaten var; yalnızca ara duraklar listelenir.
+  const midStops = data.stops.slice(1, -1);
+
+  const handleContinue = async () => {
+    if (authStatus !== "authenticated") {
+      // Rezervasyon giriş ister; seçim URL'de olduğu için dönüşte korunur.
+      router.push(`/login?next=${encodeURIComponent(hrefWith(chosenNumbers))}`);
+      return;
+    }
+    setSubmitting(true);
+    try {
+      // SINIR: buradan sonrası sahtedir (bkz. ./checkout.ts).
+      setDraft(await beginCheckout({ tripId: data.id, seats: chosen }));
+    } catch (err) {
+      toast({
+        title: "Rezervasyon başlatılamadı",
+        description: err instanceof Error ? err.message : undefined,
+        tone: "danger",
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
   const backHref = tripsHref({
     origin: data.origin.city,
     destination: data.destination.city,
@@ -103,6 +168,14 @@ export function TripDetailView() {
           </span>
         </div>
         <TripTimeline trip={data} />
+        {midStops.length > 0 && (
+          <p className="mt-4 text-xs text-muted">
+            <span className="font-semibold text-fg">Ara duraklar:</span>{" "}
+            {midStops
+              .map((stop) => `${stop.city} (${stop.stationName}) ${formatTime(stop.arrivalAt)}`)
+              .join(" · ")}
+          </p>
+        )}
         {data.amenities.length > 0 && (
           <p className="mt-4 text-xs text-muted">{data.amenities.join(" · ")}</p>
         )}
@@ -110,16 +183,29 @@ export function TripDetailView() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem] lg:items-start">
         <Card className="overflow-x-auto">
-          <h2 className="mb-1 font-display text-lg font-bold">Koltuk seçin</h2>
+          <div className="mb-1 flex items-center gap-2">
+            <h2 className="font-display text-lg font-bold">Koltuk seçin</h2>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon="refresh"
+              className="ml-auto"
+              loading={seats.loading}
+              onClick={seats.reload}
+            >
+              Koltukları yenile
+            </Button>
+          </div>
           <p className="mb-5 text-sm text-muted">
-            En çok {MAX_SEATS} koltuk seçebilirsiniz. Tekli koltuklar ve cam kenarları haritada
-            işaretlidir.
+            {closedReason ??
+              `En çok ${MAX_SEATS} koltuk seçebilirsiniz. Tekli koltuklar ve cam kenarları haritada işaretlidir.`}
           </p>
           <SeatMap
             seats={seats.data}
             layout={data.busLayout}
-            selected={selected}
+            selected={chosenNumbers}
             onSelectedChange={setSelected}
+            readOnly={!!closedReason}
             maxSelectable={MAX_SEATS}
             onLimitReached={() =>
               toast({
@@ -153,14 +239,52 @@ export function TripDetailView() {
             <span className="text-sm font-semibold">Toplam</span>
             <span className="font-mono text-xl font-semibold">{formatMoney(total)}</span>
           </div>
-          <Button variant="primary" size="lg" disabled className="mt-4 w-full">
-            Rezervasyona devam et
+          <Button
+            variant="primary"
+            size="lg"
+            className="mt-4 w-full"
+            disabled={chosen.length === 0 || !!closedReason || authStatus === "loading"}
+            loading={submitting}
+            onClick={handleContinue}
+          >
+            {authStatus === "anonymous" ? "Giriş yapıp devam et" : "Rezervasyona devam et"}
           </Button>
-          <p className="mt-2 text-center text-xs text-muted">
-            Rezervasyon ve ödeme adımı yakında eklenecek.
-          </p>
+          {CHECKOUT_IS_MOCK && (
+            <p className="mt-2 text-center text-xs text-muted">
+              Bu adım henüz sahte: koltuklar tutulmaz, ödeme alınmaz.
+            </p>
+          )}
         </Card>
       </div>
+
+      <Dialog
+        open={!!draft}
+        onClose={() => setDraft(null)}
+        title="Rezervasyon taslağı"
+        description="Sahte adım: API'ye istek gönderilmedi."
+        footer={<Button onClick={() => setDraft(null)}>Koltuk seçimine dön</Button>}
+      >
+        {draft && (
+          <div className="flex flex-col gap-3 p-4 text-sm">
+            <Badge tone="warn" icon="info" className="self-start">
+              Koltuklar tutulmadı
+            </Badge>
+            <p>
+              <span className="font-semibold">Koltuklar:</span>{" "}
+              <span className="font-mono">{draft.seatNumbers.join(", ")}</span>
+            </p>
+            <p>
+              <span className="font-semibold">Toplam:</span>{" "}
+              <span className="font-mono">{formatMoney(draft.totalPrice)}</span>
+            </p>
+            <p className="text-muted">
+              Rezervasyon uç noktası hazır olduğunda bu adım koltukları {HOLD_MINUTES} dakikalığına
+              (bu örnekte {formatTime(draft.expiresAt)} saatine kadar) tutacak ve yolcu bilgisi ile
+              ödeme adımına geçecek. Şimdilik seçiminiz yalnızca bu tarayıcıda duruyor.
+            </p>
+          </div>
+        )}
+      </Dialog>
     </div>
   );
 }

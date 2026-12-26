@@ -1,6 +1,8 @@
 # tripwise-next-web
 
-TripWise'ın arayüzü: otobüs seferi arama, koltuk seçimi, (yakında) rezervasyon, AI seyahat asistanı ve firma yönetimi. Next.js 16 (App Router), React 19, TypeScript (strict), Tailwind CSS 4.
+TripWise'ın arayüzü: otobüs seferi arama, koltuk seçimi, (yakında) rezervasyon, AI seyahat asistanı ve firma yönetimi.
+
+**Gerçek API'ye bağlı olanlar:** giriş, kayıt, çıkış, oturum yenileme, durak ve firma listeleri, sefer arama (süzgeçler, sayfalama), sefer ayrıntısı, koltuk haritası. **Henüz sahte olanlar:** koltuk haritasındaki "Rezervasyona devam et" adımı (`components/trips/checkout.ts`; arayüzde "sahte adım" diye yazar), biletlerim, asistan ve yönetim sayfaları. Next.js 16 (App Router), React 19, TypeScript (strict), Tailwind CSS 4.
 
 API ayrı bir repodadır (`tripwise-api`, .NET 10) ve `http://localhost:5080` adresinde çalışır. Arayüz **3100** portunu kullanır.
 
@@ -30,7 +32,7 @@ Arayüz `http://localhost:3100` adresinde açılır.
 | Değişken | Varsayılan | Açıklama |
 |---|---|---|
 | `NEXT_PUBLIC_API_URL` | `http://localhost:5080` | API'nin tarayıcıdan erişilen adresi |
-| `NEXT_PUBLIC_API_MOCK` | boş | `1` ise istekler API yerine sahte veri katmanına gider |
+| `NEXT_PUBLIC_API_MOCK` | boş (gerçek API) | `1` ise istekler API yerine sahte veri katmanına gider |
 
 İkisi de `NEXT_PUBLIC_` olduğu için **derleme sırasında** pakete gömülür; değiştirince sunucuyu yeniden başlatın (Docker'da `--build-arg`).
 
@@ -42,7 +44,7 @@ Arayüz `http://localhost:3100` adresinde açılır.
 $env:NEXT_PUBLIC_API_MOCK = "1"; npm run dev
 ```
 
-Sahte katman (`lib/api/mock/`) istemci katmanının **arkasında** durur: `fetch` yerine geçer ve gerçek `Response` döndürür. Sayfalar, oturum sağlayıcısı, 401 yenilemesi ve hata çevirisi farkı bilmez. Kapsamı: sağlık, giriş/kayıt/yenileme/çıkış/`me`, duraklar, firmalar, sefer arama, sefer ayrıntısı, koltuk listesi. Diğer uç noktalar 404 `ProblemDetails` döner. Veri, ROADMAP'teki örnek evrene uyar (üç firma, sekiz şehir, 30 günlük sefer, İzmir–Ankara'da her akşam 500 TL altı bir sefer) ve sabit tohumla üretildiği için her yüklemede aynıdır.
+Sahte katman (`lib/api/mock/`) istemci katmanının **arkasında** durur: `fetch` yerine geçer ve gerçek `Response` döndürür. Sayfalar, oturum sağlayıcısı, 401 yenilemesi ve hata çevirisi farkı bilmez. Kapsamı: sağlık, giriş/kayıt/yenileme/çıkış/`me`, duraklar, firmalar, sefer arama, sefer ayrıntısı, koltuk listesi. Diğer uç noktalar 404 `ProblemDetails` döner. Yanıt biçimleri gerçek API'yle aynı tiplerden derlenir; veri ise farklıdır (her hatta sefer vardır, koltukların bir kısmı dolu gelir). Veri, ROADMAP'teki örnek evrene uyar (üç firma, sekiz şehir, 30 günlük sefer, İzmir–Ankara'da her akşam 500 TL altı bir sefer) ve sabit tohumla üretildiği için her yüklemede aynıdır.
 
 Deneme hesapları (yalnızca sahte kipte; giriş sayfası tek tıkla doldurur): `yolcu@tripwise.test`, `firma@tripwise.test`, `admin@tripwise.test`. Parola `lib/api/mock/data.ts` içindeki `MOCK_PASSWORD` sabitidir.
 
@@ -72,7 +74,8 @@ components/
                           Badge, Table, Pagination, Dialog, Toast, EmptyState, ErrorState, Skeleton ...
   shell/                  AppShell (üst gezinme), RouteGuard, UserMenu, ThemeToggle, ApiStatusBanner, Page
   auth/                   LoginForm, RegisterForm
-  trips/                  SearchForm, TripResults, TripFilters, TripCard, SeatMap, TripDetailView
+  trips/                  SearchForm, TripResults, TripFilters, TripCard, SeatMap, TripDetailView,
+                          checkout.ts (rezervasyon sınırı: şimdilik sahte)
   assistant/              Sohbet düzeninin görsel iskeleti (mesaj, araç çağrısı, kaynak, taslak kartı)
 lib/
   nav.ts                  ROTA TABLOSU: gezinme öğeleri ve erişim kuralları tek yerde
@@ -81,7 +84,8 @@ lib/
   hooks/                  useApiQuery (GET isteğini bileşene bağlar), useToday
   format.ts               Saat/tarih (Europe/Istanbul), para, süre biçimleri
   validation.ts           Form doğrulama yardımcıları
-  theme.ts, cities.ts, cn.ts
+  theme.ts, cn.ts
+  cities.ts               Yalnızca sahte veri katmanı kullanır; arayüz şehirleri API'den alır
 ```
 
 ### Tasarım dili
@@ -95,10 +99,11 @@ Görsel fikir basılı otobüs biletidir: sıcak kâğıt zemin, mürekkep rengi
 ## API istemci katmanı (`lib/api/`)
 
 ```
-client.ts        api.get/post/put/delete, Authorization başlığı, 401'de tek seferlik yenileme,
+client.ts        api.get/post/put/delete, Authorization başlığı, belirteç yenileme (tek çağrı),
                  newIdempotencyKey(), sahte katmana yönlendirme
-errors.ts        ApiError: ProblemDetails ve ağ hatalarının tek tipi (kind, status, fieldErrors)
-types.ts         Paged<T>, Role ve ortak tipler
+errors.ts        ApiError: ProblemDetails ve ağ hatalarının tek tipi (kind, status, code, fieldErrors);
+                 toFormErrors: hatayı form alanlarına ve genel uyarıya dağıtır
+types.ts         Dto<"...">: üretilen şemadan tel biçimi; Paged<T>, Role ve ortak tipler
 tokens.ts        Belirteç deposu
 reachability.ts  "API'ye ulaşılıyor mu" durumu
 auth.ts  trips.ts  reservations.ts  assistant.ts  admin.ts  reports.ts  system.ts   (alan dosyaları)
@@ -120,23 +125,52 @@ try {
 
 Bileşen içinde GET istekleri için `useApiQuery(key, fetcher)` kullanılır; yükleniyor/hata/veri durumlarını ve `reload` işlevini döndürür, anahtar değişince önceki isteği iptal eder.
 
-**401 ve yenileme.** Bir istek 401 dönerse istemci yenileme belirteciyle `POST /api/auth/refresh` çağırır ve isteği bir kez yeniden dener. Aynı anda gelen birden çok 401 tek bir yenileme isteğini paylaşır. Yenileme reddedilirse belirteçler silinir ve oturum sağlayıcısı anonim duruma geçer.
+**Belirteç yenileme.** Erişim belirteci 15 dakikalıktır; yenileme belirteci tek kullanımlıktır ve her yenilemede değişir. API eski bir yenileme belirtecinin ikinci kez kullanılmasını saldırı sayar ve kullanıcının **tüm** oturumlarını kapatır. Bu yüzden istemci yenilemeyi üç yerde tekilleştirir:
+
+- Süresi dolmuş (ya da dolmak üzere olan) belirteçle istek atmaz; önce yeniler. Yine de 401 gelirse **bir kez** yeniler ve isteği yeniden dener.
+- Aynı sekmede eşzamanlı istekler tek bir `POST /api/auth/refresh` çağrısını paylaşır (`refreshInFlight`).
+- Sekmeler arasında Web Locks kilidi (`navigator.locks`) yenilemeleri sıraya dizer; sırası gelen sekme depodaki güncel belirteci okur.
+
+Yenileme 400/401 ile reddedilirse belirteçler silinir ve oturum sağlayıcısı anonim duruma geçer. Ağ hatası, 429 ve 5xx geçici sayılır: belirteç korunur.
+
+**Hata gösterimi.** API hataları `ProblemDetails` döndürür: `detail` Türkçe açıklama, `code` makinece okunur kod (`auth.invalid_credentials`, `auth.email_taken`, `trip.not_found`, `validation.failed`), doğrulama hatalarında `errors` (camelCase alan adı -> mesajlar). `ApiError.message` önce `detail`'i, yoksa türe göre Türkçe varsayılanı kullanır (`title` çerçevenin İngilizce durum adı olabilir). Formlar `toFormErrors(err, alanlar)` ile alan hatalarını alanın altına, gerisini genel uyarıya yazar; liste ekranları `ErrorState` ile alan mesajlarını listeler.
 
 **Idempotency.** `payReservation(id, body, key)` anahtarı zorunlu ister. Anahtar kullanıcının niyeti başına bir kez `newIdempotencyKey()` ile üretilir ve yeniden denemelerde aynı anahtar gönderilir.
 
 ### API tipleri
 
-`lib/api/*.ts` içindeki DTO tipleri ROADMAP'teki uç nokta **ön taslağına** göre elle yazıldı. API ayağa kalkınca:
+Sözleşmenin tek kaynağı çalışan API'nin OpenAPI belgesidir. API ayaktayken:
 
 ```powershell
 npm run gen:api
 ```
 
-Bu komut `http://localhost:5080/openapi/v1.json` belgesinden `lib/api/generated/schema.d.ts` üretir (`openapi-typescript`). Sonrasında alan dosyalarındaki elle yazılmış tipler şemadaki karşılıklarıyla değiştirilir, örneğin `export type TripSummary = components["schemas"]["TripSummaryDto"]`. İşlev imzaları aynı kaldığı için sayfalar etkilenmez; alan adı farkları derleme hatası olarak ortaya çıkar.
+Bu komut `http://localhost:5080/openapi/v1.json` belgesinden `lib/api/generated/schema.d.ts` üretir (`openapi-typescript`); dosya repoya eklenir ki CI API olmadan derleyebilsin. Kimlik ve katalog tipleri (`auth.ts`, `trips.ts`) şemadan türetilir: `export type Station = Dto<"StationDto">`. API'de bir alan değişirse `gen:api` sonrası tip denetimi kırılır.
+
+Belge tel üstündeki JSON'dan üç yerde sapar; bunlar elle düzeltilir:
+
+| Belgede | Gerçekte | Düzeltme |
+|---|---|---|
+| Sayılar `number \| string` | JSON'da her zaman sayı | `Wire<T>` (`types.ts`) birleşimi `number`'a indirir |
+| `TimeWindow`, `TripStatus`, `TripSeatStatus` `integer` | Adlarıyla gider ve gelir (`"evening"`, `"Scheduled"`, `"Available"`) | `trips.ts` içinde elle yazılmış birleşim tipleri |
+| `roles: string[]`, `busLayout: string` | Üç rol; `"2+1"` / `"2+2"` | `auth.ts` ve `trips.ts` içinde daraltılır |
+
+`reservations.ts`, `assistant.ts`, `admin.ts`, `reports.ts` içindeki tipler hâlâ ROADMAP ön taslağına göre elle yazılmıştır; o uç noktalar bağlanırken aynı yolla şemaya geçirilir.
 
 ## Oturum ve belirteçler
 
-API farklı bir kökende (`:5080`) çalışır ve kimliği `Authorization: Bearer <jwt>` başlığıyla ister; giriş yanıtı erişim ve yenileme belirtecini JSON gövdesinde döndürür. Bu sözleşmede belirteçleri tarayıcı JavaScript'i taşımak zorundadır. **Erişim belirteci yalnızca bellekte** (bir modül değişkeninde) tutulur: kalıcı depoya hiç yazılmaz, ömrü kısadır, sayfa yenilenince kaybolur. **Yenileme belirteci `localStorage`'da** tutulur ki oturum sayfa yenilemesinden ve sekme kapanmasından sonra sürsün; sayfa açılışında bu belirteçle yeni bir erişim belirteci alınır. Ödünleşim açıktır: `localStorage`'ı sayfada çalışan her betik okuyabilir, yani bir XSS açığı yenileme belirtecini çalabilir. Bunu sınırlayanlar: sayfada üçüncü taraf betik yok, React çıktıyı kaçışlar, uzun ömürlü belirteç tek bir anahtarda durur ve sunucuda iptal edilebilir (`/api/auth/logout`); API her yenilemede yeni bir yenileme belirteci verirse (rotation) istemci onu kendiliğinden saklar. Daha güvenli seçenek yenileme belirtecini `HttpOnly; Secure; SameSite` çerezde tutmaktır; bu, API'nin çerez yazmasını (ve CORS'ta `credentials` iznini) ya da arayüzün önüne bir BFF katmanı koymayı gerektirir, yani bir API sözleşmesi kararıdır. Sözleşme o yöne değişirse yalnızca `lib/api/tokens.ts` ve `client.ts` içindeki `refreshSession` değişir.
+API farklı bir kökende (`:5080`) çalışır ve kimliği `Authorization: Bearer <jwt>` başlığıyla ister; giriş yanıtı erişim ve yenileme belirtecini JSON gövdesinde döndürür (çerez yazmaz). Bu sözleşmede belirteçleri tarayıcı JavaScript'i taşımak zorundadır.
+
+| Belirteç | Nerede | Neden |
+|---|---|---|
+| Erişim (JWT, 15 dk) | Bellek + `sessionStorage` | Sekmeye özeldir, sekme kapanınca silinir. Yalnızca bellekte dursaydı her sayfa yenilemesi bir yenileme belirteci harcardı (aşağıda) |
+| Yenileme (tek kullanımlık) | `localStorage` | Oturum sekme kapanınca da sürsün ve sekmeler arasında paylaşılsın |
+
+**Neden erişim belirteci `sessionStorage`'da.** Yenileme belirteci tek kullanımlıktır ve API eski belirtecin yeniden kullanımında tüm oturumları kapatır. Yanıtı tarayıcıya ulaşmadan kesilen bir yenileme (ör. sayfa yüklenirken yeniden yenilemek) belirteci sunucuda harcanmış, tarayıcıda eski bırakır; sonraki açılış oturumu düşürür. Erişim belirteci sayfa yenilemesinden sağ çıkınca açılışta yenileme gerekmez (`GET /api/auth/me` yeter) ve bu pencere 15 dakikada bire iner.
+
+**Ödünleşim.** İki depoyu da sayfada çalışan her betik okuyabilir; bir XSS açığı belirteçleri çalabilir. Bunu sınırlayanlar: sayfada üçüncü taraf betik yok, React çıktıyı kaçışlar, erişim belirteci kısa ömürlü, yenileme belirteci tek kullanımlık ve çalınıp kullanılırsa API bunu yeniden kullanımdan fark edip oturumları kapatır, çıkışta sunucuda iptal edilir (`/api/auth/logout`). Daha güvenli seçenek yenileme belirtecini `HttpOnly; Secure; SameSite` çerezde tutmaktır; bu, API'nin çerez yazmasını (ve CORS'ta `credentials` iznini) ya da arayüzün önüne bir BFF katmanı (Next.js route handler) koymayı gerektirir, yani bir API sözleşmesi kararıdır. O yöne gidilirse yalnızca `lib/api/tokens.ts` ve `client.ts` içindeki yenileme değişir.
+
+Başka bir sekmede çıkış yapılırsa (`storage` olayı) bu sekme de anonim duruma geçer.
 
 Bunun bir sonucu: **rota koruması istemci tarafındadır** (`components/shell/RouteGuard.tsx`), çünkü sunucu (Next.js) belirteci göremez. Koruma bir arayüz kolaylığıdır; asıl yetki denetimi her istekte API'dedir.
 

@@ -3,21 +3,23 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button, DatePicker, Field, IconButton, Select } from "@/components/ui";
-import { CITIES } from "@/lib/cities";
+import { errorMessage, listCities } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { addDays } from "@/lib/format";
+import { useApiQuery } from "@/lib/hooks/useApiQuery";
 import { useToday } from "@/lib/hooks/useToday";
 import { tripsHref } from "./search-params";
 
-const CITY_OPTIONS = CITIES.map((city) => ({ value: city, label: city }));
-
-/** Seed bugünden itibaren 30 günü kapsar (ROADMAP bölüm 5). */
+/** Satış ufku: bugünden itibaren 30 gün (ROADMAP bölüm 5). */
 const HORIZON_DAYS = 30;
 
 /**
  * Sefer arama formu: nereden, nereye, tarih. Gönderince sonuç sayfasına
  * (/trips?origin=..&destination=..&date=..) gider; arama durumu URL'de yaşar.
  * Ana sayfada boş, sonuç sayfasında geçerli aramayla dolu kullanılır.
+ *
+ * Şehirler `GET /api/stations` yanıtından türetilir. Liste gelene kadar
+ * seçimler kapalıdır; alınamazsa formun altında neden ve "Yeniden dene" görünür.
  */
 export function SearchForm({
   initial,
@@ -36,6 +38,13 @@ export function SearchForm({
   const [error, setError] = useState<string | null>(null);
 
   const date = pickedDate ?? today;
+
+  const cities = useApiQuery("cities", listCities);
+  // URL'den gelen şehir listede yoksa da (ör. elle yazılmış adres) seçili görünsün.
+  const cityOptions = [
+    ...new Set([...(cities.data ?? []), ...[origin, destination].filter(Boolean)]),
+  ].map((city) => ({ value: city, label: city }));
+  const cityPlaceholder = cities.loading ? "Şehirler yükleniyor…" : "Şehir seçin";
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -64,8 +73,9 @@ export function SearchForm({
               setOrigin(e.target.value);
               setError(null);
             }}
-            options={CITY_OPTIONS}
-            placeholder="Şehir seçin"
+            options={cityOptions}
+            placeholder={cityPlaceholder}
+            disabled={!cities.data}
           />
         </Field>
         <IconButton
@@ -82,11 +92,12 @@ export function SearchForm({
               setDestination(e.target.value);
               setError(null);
             }}
-            options={CITY_OPTIONS.map((option) => ({
+            options={cityOptions.map((option) => ({
               ...option,
               disabled: option.value === origin,
             }))}
-            placeholder="Şehir seçin"
+            placeholder={cityPlaceholder}
+            disabled={!cities.data}
           />
         </Field>
         <Field label="Tarih">
@@ -101,13 +112,27 @@ export function SearchForm({
             max={today ? addDays(today, HORIZON_DAYS) : undefined}
           />
         </Field>
-        <Button type="submit" variant="primary" icon="search" className="md:h-10">
+        <Button
+          type="submit"
+          variant="primary"
+          icon="search"
+          className="md:h-10"
+          disabled={!cities.data}
+        >
           Sefer ara
         </Button>
       </div>
       {error && (
         <p role="alert" className="text-sm text-danger">
           {error}
+        </p>
+      )}
+      {!!cities.error && (
+        <p role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-danger">
+          Şehir listesi alınamadı: {errorMessage(cities.error)}
+          <Button variant="ghost" size="sm" icon="refresh" onClick={cities.reload}>
+            Yeniden dene
+          </Button>
         </p>
       )}
     </form>

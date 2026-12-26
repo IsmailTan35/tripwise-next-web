@@ -6,11 +6,12 @@ import { addDays } from "@/lib/format";
 import { useToday } from "@/lib/hooks/useToday";
 import { tripsHref } from "./search-params";
 
+/** Seed'de doğrudan seferi olan hatlar (API'nin örnek verisiyle uyumlu). */
 const ROUTES = [
   { origin: "İzmir", destination: "Ankara" },
   { origin: "İstanbul", destination: "Ankara" },
-  { origin: "Bursa", destination: "Antalya" },
-  { origin: "Konya", destination: "Adana" },
+  { origin: "İstanbul", destination: "İzmir" },
+  { origin: "Ankara", destination: "Adana" },
 ];
 
 /** Ana sayfadaki hazır aramalar: yarın için tek tıkla sefer listesi. */

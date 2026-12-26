@@ -7,7 +7,11 @@ import { isIsoDay } from "@/lib/format";
  * yaşar: sayfa yenilenebilir, bağlantı paylaşılabilir, geri tuşu çalışır.
  */
 
-export const PAGE_SIZE = 5;
+/**
+ * Seed'de en yoğun hat günde 5 sefer taşır; 4'lük sayfa, sayfalamanın gerçek
+ * veriyle de görünmesini sağlar.
+ */
+export const PAGE_SIZE = 4;
 
 export type TripSearchState = {
   origin: string;

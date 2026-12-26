@@ -18,7 +18,7 @@ import type { Dto, IsoDateTime, IsoDay, Paged, PageQuery } from "./types";
 
 export type AdminCompany = Dto<"AdminCompanyDto">;
 
-export type AdminTrip = Omit<Dto<"AdminTripDto">, "status"> & { status: TripStatus };
+export type AdminTrip = Dto<"AdminTripDto">;
 
 export type AdminBus = Omit<Dto<"BusDto">, "layout"> & { layout: BusLayout };
 

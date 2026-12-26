@@ -25,7 +25,9 @@ Bütün ekranlar gerçek API'ye bağlıdır: giriş ve kayıt, sefer arama, kolt
 
 `POST /api/assistant/chat` 5 ila 80 saniye sürebilir: bekleme balonu geçen süreyi sayar, istek iptal edilebilir, 120 saniyede istemci zaman aşımı mesajı çıkar. Cevabın üstünde araç çağrıları (ad, parametre özeti), altında politika kaynakları (belge, bölüm) listelenir. Sefer araması yapılan cevaplarda bağlantı, araç çağrısının parametrelerinden kurulur. Sohbet kimliği URL'de durur (`?c=`), sayfa yenilenince geçmiş yüklenir.
 
-Asistan rezervasyon taslağı döndürürse `DraftReservationCard` gösterilir; "Onayla" kullanıcıyı yukarıdaki yolcu ve ödeme adımlarına götürür. Ödemeyi her zaman kullanıcı yapar; arayüz asistanın metninden hiçbir işlem tetiklemez. Kartın veri biçimi tek yerdedir: `lib/api/assistant.ts` içindeki `AssistantDraft` ve `draftsOf`.
+Asistan koltuk ayırırsa (`create_reservation_draft`) yanıttaki `drafts[]` her taslak için bir onay kartı taşır; `DraftReservationCard` bunu sefer, koltuklar, tutar ve kalan süreyle çizer. "Onayla" kullanıcıyı yukarıdaki yolcu ve ödeme adımlarına götürür; yolcu bilgileri `POST /api/assistant/drafts/{id}/confirm` ile gider. Ödemeyi her zaman kullanıcı yapar; arayüz asistanın metninden hiçbir işlem tetiklemez. Kart konuşma geçmişinden de geri gelir ve taslağın güncel durumunu okur: onaylanmış, ödenmiş, iptal edilmiş ya da süresi dolmuş taslakta "Onayla" düğmesi çıkmaz. Kartın veri biçimi tek yerdedir: `lib/api/assistant.ts` içindeki `AssistantDraft` (şemadaki `AssistantDraftCardDto`).
+
+API'nin çıktı denetimi devreye girerse (`guardrails[]` dolu; ör. model olmamış bir ödemeyi söylediğinde) mesajın altında sabit metinli bir uyarı gösterilir.
 
 ### Yönetim
 
@@ -179,17 +181,16 @@ Sözleşmenin tek kaynağı çalışan API'nin OpenAPI belgesidir. API ayaktayke
 npm run gen:api
 ```
 
-Bu komut `http://localhost:5080/openapi/v1.json` belgesinden `lib/api/generated/schema.d.ts` üretir (`openapi-typescript`); dosya repoya eklenir ki CI API olmadan derleyebilsin. Kimlik ve katalog tipleri (`auth.ts`, `trips.ts`) şemadan türetilir: `export type Station = Dto<"StationDto">`. API'de bir alan değişirse `gen:api` sonrası tip denetimi kırılır.
+Bu komut `http://localhost:5080/openapi/v1.json` belgesinden `lib/api/generated/schema.d.ts` üretir (`openapi-typescript`); dosya repoya eklenir ki CI API olmadan derleyebilsin. Bütün alan dosyalarındaki tipler, enum'lar ve hata gövdesi (`ProblemDetails`: `code`, `traceId`) dahil, şemadan türetilir: `export type Reservation = Dto<"ReservationDto">`. API'de bir alan değişirse `gen:api` sonrası tip denetimi kırılır.
 
-Belge tel üstündeki JSON'dan üç yerde sapar; bunlar elle düzeltilir:
+Belge tel üstündeki JSON'dan birkaç yerde sapar; bunlar elle düzeltilir:
 
 | Belgede | Gerçekte | Düzeltme |
 |---|---|---|
 | Sayılar `number \| string` | JSON'da her zaman sayı | `Wire<T>` (`types.ts`) birleşimi `number`'a indirir |
-| `TimeWindow`, `TripStatus`, `TripSeatStatus` `integer` | Adlarıyla gider ve gelir (`"evening"`, `"Scheduled"`, `"Available"`) | `trips.ts` içinde elle yazılmış birleşim tipleri |
+| `TimeWindow` büyük harfle (`"Evening"`) | Sorgu dizesinde harf büyüklüğüne bakılmaz; arayüz adresleri küçük harf kullanır | `trips.ts` içinde elle yazılmış birleşim |
+| Asistan mesajında `role: string`, araç çağrısında `arguments: JsonElement` | `"user"` / `"assistant"`; düz JSON nesnesi | `assistant.ts` içinde daraltılır |
 | `roles: string[]`, `busLayout: string` | Üç rol; `"2+1"` / `"2+2"` | `auth.ts` ve `trips.ts` içinde daraltılır |
-
-`reservations.ts`, `assistant.ts`, `admin.ts`, `reports.ts` içindeki tipler hâlâ ROADMAP ön taslağına göre elle yazılmıştır; o uç noktalar bağlanırken aynı yolla şemaya geçirilir.
 
 ## Oturum ve belirteçler
 

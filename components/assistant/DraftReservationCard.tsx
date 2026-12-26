@@ -1,8 +1,9 @@
 "use client";
 
 import { Badge, ButtonLink, Icon, TicketCard } from "@/components/ui";
-import type { AssistantDraft } from "@/lib/api";
+import { getReservation, type AssistantDraft, type ReservationStatus } from "@/lib/api";
 import { formatDay, formatMoney, formatTime } from "@/lib/format";
+import { useApiQuery } from "@/lib/hooks/useApiQuery";
 import { useSecondsUntil } from "@/lib/hooks/useNow";
 import { formatCountdown } from "@/components/booking/reservation-ui";
 
@@ -15,12 +16,25 @@ import { formatCountdown } from "@/components/booking/reservation-ui";
  * ödeme alamaz (guardrail): "Onayla" kullanıcıyı normal rezervasyon akışına
  * (`/checkout/{draftId}`: yolcu bilgisi -> ödeme) götürür; onay isteği ve
  * ödeme orada, kullanıcının kendi tıklamalarıyla gider.
+ *
+ * Kart oluşturulduğu andaki durumu taşır; konuşma geçmişinden gelen kartın
+ * taslağı çoktan onaylanmış, ödenmiş, iptal edilmiş ya da süresi dolmuş
+ * olabilir. Bu yüzden kart rezervasyonun GÜNCEL durumunu okur ve "Onayla"
+ * düğmesini yalnızca taslak hâlâ onay bekliyorsa gösterir. Durum okunamazsa
+ * kartın kendi `expiresAt` değeriyle yetinilir; onay sayfası da adımı
+ * rezervasyonun durumundan türettiği için ikinci kez onay gönderilemez.
  */
 export function DraftReservationCard({ draft }: { draft: AssistantDraft }) {
   const { trip } = draft;
-  const secondsLeft = useSecondsUntil(draft.expiresAt);
-  const expired = secondsLeft === 0;
+  const live = useApiQuery(`draft-status:${draft.draftId}`, (signal) =>
+    getReservation(draft.draftId, signal),
+  );
+  const status: ReservationStatus = live.data?.status ?? "Draft";
+  const secondsLeft = useSecondsUntil(live.data?.expiresAt ?? draft.expiresAt);
+  const expired = status === "Expired" || (status === "Draft" && secondsLeft === 0);
+  const awaiting = status === "Draft" && !expired;
   const seatNumbers = draft.seats.map((seat) => seat.seatNumber);
+  const checkoutHref = `/checkout/${encodeURIComponent(draft.draftId)}`;
 
   return (
     <TicketCard
@@ -33,41 +47,77 @@ export function DraftReservationCard({ draft }: { draft: AssistantDraft }) {
             <span className="text-sm font-semibold">Toplam</span>
             <span className="font-mono text-xl font-semibold">{formatMoney(draft.totalAmount)}</span>
           </div>
-          {expired ? (
+          {awaiting ? (
+            <>
+              <div className="flex flex-wrap gap-2">
+                <ButtonLink href={checkoutHref} variant="primary" icon="check">
+                  Onayla ve yolcu bilgilerine geç
+                </ButtonLink>
+              </div>
+              <p className="flex items-start gap-1.5 text-xs text-muted">
+                <Icon name="lock" size={12} className="mt-0.5 shrink-0" />
+                Siz onaylamadan rezervasyon kesinleşmez. Ödemeyi asistan değil, bir sonraki adımda
+                siz yaparsınız.
+              </p>
+            </>
+          ) : status === "PendingPayment" ? (
+            <>
+              <p className="text-sm text-muted">
+                Bu taslağı onayladınız; rezervasyon ödemenizi bekliyor.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <ButtonLink href={checkoutHref} variant="primary" icon="card">
+                  Ödemeye devam et
+                </ButtonLink>
+              </div>
+            </>
+          ) : status === "Confirmed" ? (
+            <>
+              <p className="text-sm text-muted">Bu taslak onaylandı ve ödendi; biletiniz kesildi.</p>
+              <div className="flex flex-wrap gap-2">
+                <ButtonLink
+                  href={`/tickets/${encodeURIComponent(draft.draftId)}`}
+                  variant="secondary"
+                  icon="ticket"
+                >
+                  Bileti gör
+                </ButtonLink>
+              </div>
+            </>
+          ) : status === "Cancelled" ? (
+            <p className="text-sm text-muted">
+              Bu rezervasyon iptal edildi; koltuklar serbest bırakıldı.
+            </p>
+          ) : (
             <p className="text-sm text-muted">
               Bu taslağın süresi doldu; koltuklar serbest bırakıldı. Asistandan yeniden taslak
               isteyebilir ya da koltukları kendiniz seçebilirsiniz.
             </p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              <ButtonLink
-                href={`/checkout/${encodeURIComponent(draft.draftId)}`}
-                variant="primary"
-                icon="check"
-              >
-                Onayla ve yolcu bilgilerine geç
-              </ButtonLink>
-            </div>
           )}
-          <p className="flex items-start gap-1.5 text-xs text-muted">
-            <Icon name="lock" size={12} className="mt-0.5 shrink-0" />
-            Siz onaylamadan rezervasyon kesinleşmez. Ödemeyi asistan değil, bir sonraki adımda siz
-            yaparsınız.
-          </p>
         </>
       }
     >
       <div className="flex flex-wrap items-center gap-2">
-        {expired ? (
-          <Badge tone="neutral" icon="clock">
-            Süresi doldu
-          </Badge>
-        ) : (
+        {awaiting ? (
           <Badge tone="warn" icon="clock">
             Onayınızı bekliyor
           </Badge>
+        ) : status === "PendingPayment" ? (
+          <Badge tone="warn" icon="card">
+            Ödeme bekliyor
+          </Badge>
+        ) : status === "Confirmed" ? (
+          <Badge tone="ok" icon="check">
+            Onaylandı
+          </Badge>
+        ) : status === "Cancelled" ? (
+          <Badge tone="neutral">İptal edildi</Badge>
+        ) : (
+          <Badge tone="neutral" icon="clock">
+            Süresi doldu
+          </Badge>
         )}
-        {!expired && (
+        {awaiting && (
           <span role="timer" className="font-mono text-xs text-muted">
             koltuklar {secondsLeft === null ? formatTime(draft.expiresAt) : formatCountdown(secondsLeft)}{" "}
             {secondsLeft === null ? "saatine kadar" : "daha"} tutuluyor

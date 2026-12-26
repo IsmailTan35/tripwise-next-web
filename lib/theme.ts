@@ -1,4 +1,4 @@
-/** Tema tercihi: tarayıcıda saklanır, <html data-theme> özniteliğine yansır. */
+/** Theme preference: stored in the browser, reflected in the <html data-theme> attribute. */
 
 export const THEME_STORAGE_KEY = "tripwise-theme";
 
@@ -6,9 +6,9 @@ export type ThemePreference = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
 
 /**
- * İlk boyamadan önce çalışan satır içi betik (app/layout.tsx <head> içinde).
- * Saklanan tercihi okur, yoksa işletim sistemi ayarına bakar; böylece koyu
- * temada sayfa önce açık renkte parlamaz.
+ * Inline script that runs before first paint (in the <head> of app/layout.tsx).
+ * It reads the stored preference and falls back to the operating system setting,
+ * so the page does not flash light first in the dark theme.
  */
 export const THEME_INIT_SCRIPT = `(function(){try{var p=localStorage.getItem(${JSON.stringify(
   THEME_STORAGE_KEY,
@@ -19,7 +19,7 @@ export function readThemePreference(): ThemePreference {
     const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
     if (stored === "light" || stored === "dark") return stored;
   } catch {
-    // depolama kapalı
+    // storage unavailable
   }
   return "system";
 }
@@ -38,7 +38,7 @@ export function writeThemePreference(preference: ThemePreference): void {
     if (preference === "system") window.localStorage.removeItem(THEME_STORAGE_KEY);
     else window.localStorage.setItem(THEME_STORAGE_KEY, preference);
   } catch {
-    // depolama kapalı: tercih yalnızca bu sayfa yüklemesinde geçerli olur
+    // storage unavailable: the preference only applies to this page load
   }
   applyTheme(preference);
 }

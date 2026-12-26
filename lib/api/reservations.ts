@@ -1,13 +1,13 @@
 /**
- * Rezervasyon ve ödeme uç noktaları. Akış üç adımdır:
+ * Reservation and payment endpoints. The flow has three steps:
  *
- *   1. `createReservation`  POST /api/reservations            -> Draft; koltuklar 10 dk tutulur
- *   2. `confirmReservation` POST /api/reservations/{id}/confirm -> PendingPayment; yolcular yazılır
- *   3. `payReservation`     POST /api/reservations/{id}/payments -> Confirmed; bilet numaraları üretilir
+ *   1. `createReservation`  POST /api/reservations            -> Draft; seats are held for 10 min
+ *   2. `confirmReservation` POST /api/reservations/{id}/confirm -> PendingPayment; passengers are saved
+ *   3. `payReservation`     POST /api/reservations/{id}/payments -> Confirmed; ticket numbers are issued
  *
- * Tipler, enum'lar dahil, çalışan API'nin şemasından türetilir (`Dto<"...">`);
- * API'de bir alan ya da enum değeri değişirse `npm run gen:api` sonrası tip
- * denetimi kırılır.
+ * The types, enums included, are derived from the running API's schema (`Dto<"...">`);
+ * if a field or an enum value changes in the API, the typecheck breaks
+ * after `npm run gen:api`.
  */
 
 import { api } from "./client";
@@ -23,10 +23,10 @@ export type PaymentStatus = Dto<"PaymentStatus">;
 
 export type ReservationPassenger = Dto<"ReservationPassengerDto">;
 
-/** `passenger` taslakta null'dır; onay adımında yazılır. */
+/** `passenger` is null in a draft; it is saved at the confirmation step. */
 export type ReservationItem = Dto<"ReservationItemDto">;
 
-/** Rezervasyonun taşıdığı sefer özeti (arama sonucundaki `TripSummary`'den dardır). */
+/** The trip summary a reservation carries (narrower than the `TripSummary` of a search result). */
 export type ReservationTrip = Dto<"ReservationTripDto">;
 
 export type Reservation = Dto<"ReservationDto">;
@@ -44,13 +44,13 @@ export type PassengerInput = {
 };
 
 export type ConfirmReservationRequest = {
-  /** Rezervasyondaki HER koltuk için bir yolcu. */
+  /** One passenger for EVERY seat in the reservation. */
   passengers: PassengerInput[];
   contactEmail?: string;
   contactPhone?: string;
 };
 
-/** Sahte ödeme servisine giden kart bilgisi; gerçek kart kullanılmaz. */
+/** Card details sent to the mock payment service; no real card is used. */
 export type PayReservationRequest = {
   cardNumber: string;
   cardHolderName: string;
@@ -61,48 +61,48 @@ export type PayReservationRequest = {
 
 export type Payment = Dto<"PaymentDto">;
 
-/** Şimdi iptal edilirse uygulanacak kesinti ve iade. */
+/** The deduction and refund that would apply if cancelled now. */
 export type RefundQuote = Dto<"RefundQuoteDto">;
 
 export type ReservationCancellation = {
   reservation: Reservation;
-  /** Ödenmemiş rezervasyonun iptalinde null. */
+  /** null when cancelling an unpaid reservation. */
   refund: RefundQuote | null;
 };
 
 export type ReservationListQuery = PageQuery & { status?: ReservationStatus };
 
 /**
- * API'nin `code` alanındaki hata kodları (ProblemDetails). Ekranlar hangi
- * durumu göstereceğine HTTP durumuna değil bu kodlara bakarak karar verir.
+ * Error codes in the API's `code` field (ProblemDetails). Screens decide which
+ * state to show from these codes, not from the HTTP status.
  */
 export const RESERVATION_ERROR = {
-  /** 409: seçilen koltuk satılmış ya da başkası tutuyor. */
+  /** 409: the selected seat is sold or held by someone else. */
   seatsUnavailable: "reservation.seats_unavailable",
-  /** 409: koltuk tam şu anda başka bir istekte; yenileyip yeniden denenir. */
+  /** 409: the seat is in another request right now; refresh and retry. */
   seatsBusy: "reservation.seats_busy",
-  /** 409: tutma süresi doldu. */
+  /** 409: the hold has expired. */
   expired: "reservation.expired",
-  /** 409: taslak değil (başka sekmede onaylanmış olabilir). */
+  /** 409: not a draft (it may have been confirmed in another tab). */
   notDraft: "reservation.not_draft",
 } as const;
 
 export const PAYMENT_ERROR = {
-  /** 402: kart reddedildi. Yanıt saklanır; yeni deneme YENİ anahtar ister. */
+  /** 402: the card was declined. The response is stored; a new attempt needs a NEW key. */
   declined: "payment.declined",
-  /** 503: sağlayıcı yanıt vermedi, sonuç bilinmiyor. AYNI anahtarla yeniden denenir. */
+  /** 503: the provider did not respond, the outcome is unknown. Retry with the SAME key. */
   gatewayTimeout: "payment.gateway_timeout",
-  /** 409: aynı anahtarlı ilk istek hâlâ işleniyor. AYNI anahtarla yeniden denenir. */
+  /** 409: the first request with the same key is still being processed. Retry with the SAME key. */
   inProgress: "payment.in_progress",
-  /** 409: rezervasyon ödenebilir durumda değil (zaten ödenmiş, iptal edilmiş ...). */
+  /** 409: the reservation is not in a payable state (already paid, cancelled ...). */
   notPayable: "payment.reservation_not_payable",
-  /** 409: ödeme sırasında rezervasyon değişti ya da süresi doldu. */
+  /** 409: the reservation changed or expired during payment. */
   reservationChanged: "payment.reservation_changed",
-  /** 422: anahtar daha önce FARKLI bir istek için kullanılmış. */
+  /** 422: the key was already used for a DIFFERENT request. */
   keyReused: "idempotency.key_reused",
 } as const;
 
-/** Koltukları 10 dakika tutar ve Draft durumunda rezervasyon oluşturur. */
+/** Holds the seats for 10 minutes and creates a reservation in the Draft state. */
 export function createReservation(body: CreateReservationRequest): Promise<Reservation> {
   return api.post<Reservation>("/api/reservations", body);
 }
@@ -118,7 +118,7 @@ export function getReservation(id: string, signal?: AbortSignal): Promise<Reserv
   return api.get<Reservation>(`/api/reservations/${encodeURIComponent(id)}`, { signal });
 }
 
-/** Yolcu bilgilerini yazar; rezervasyon PendingPayment olur. Tutma süresini UZATMAZ. */
+/** Saves the passenger details; the reservation becomes PendingPayment. Does NOT extend the hold. */
 export function confirmReservation(
   id: string,
   body: ConfirmReservationRequest,
@@ -127,9 +127,9 @@ export function confirmReservation(
 }
 
 /**
- * Ödeme. `idempotencyKey` zorunludur ve çağıran taraf üretir: sunucu aynı
- * anahtarla gelen ikinci isteğe ilk yanıtı döndürür, kart iki kez çekilmez.
- * Anahtarın ne zaman üretilip ne zaman yenilendiği tek yerde durur:
+ * Payment. `idempotencyKey` is required and generated by the caller: the server
+ * answers a second request with the same key with the first response, the card is not charged twice.
+ * When the key is generated and when it is renewed lives in one place:
  * `components/booking/payment-attempt.ts`.
  */
 export function payReservation(
@@ -150,7 +150,7 @@ export function getCancellationQuote(id: string, signal?: AbortSignal): Promise<
   });
 }
 
-/** İptal eder; ödenmişse firmanın kuralına göre iade yapılır. */
+/** Cancels; if paid, a refund is made according to the company's rule. */
 export function cancelReservation(id: string, reason?: string): Promise<ReservationCancellation> {
   return api.post<ReservationCancellation>(
     `/api/reservations/${encodeURIComponent(id)}/cancel`,

@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import { AdminNav } from "@/components/admin/AdminNav";
 
 /**
- * Yönetim bölümünün ortak çerçevesi. Erişim (CompanyAdmin, Admin) lib/nav.ts
- * içindeki "/admin" satırıyla korunur; rolü olmayan kullanıcıya bu düzen hiç çizilmez.
+ * Shared frame of the admin section. Access (CompanyAdmin, Admin) is guarded by the
+ * "/admin" entry in lib/nav.ts; this layout is never rendered for a user without the role.
  */
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (

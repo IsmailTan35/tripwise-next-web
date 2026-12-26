@@ -1,6 +1,6 @@
 /**
- * Sahte veri: ROADMAP bölüm 5'teki örnek veri evreni (üç kurgusal firma,
- * sekiz şehir) ve sahte katmana özgü deneme hesapları.
+ * Mock data: the sample data universe of the project (three fictional
+ * companies, eight cities) and demo accounts specific to the mock layer.
  */
 
 import { CITIES } from "@/lib/cities";
@@ -37,7 +37,7 @@ export const MOCK_STATIONS: Station[] = CITIES.map((city, i) => ({
   name: `${city} Otogarı`,
 }));
 
-/** Şehir çiftleri arası yaklaşık yolculuk süresi (dakika); çift simetriktir. */
+/** Approximate travel time between city pairs (minutes); a pair is symmetric. */
 const DURATIONS: Record<string, number> = {
   "İstanbul|Ankara": 360,
   "İstanbul|İzmir": 420,
@@ -74,8 +74,8 @@ export function durationBetween(origin: string, destination: string): number | n
 }
 
 /**
- * Deneme hesapları. Yalnızca sahte katmanda geçerlidir; gerçek API'nin seed
- * kullanıcılarıyla ilgisi yoktur. Giriş sayfası sahte kipte bunları gösterir.
+ * Demo accounts. Valid only in the mock layer; unrelated to the real API's seed
+ * users. The login page shows them in mock mode.
  */
 export const MOCK_PASSWORD = "Tripwise1";
 

@@ -1,4 +1,4 @@
-/** Ortak arayüz bileşenleri. Sayfalar buradan içe aktarır: import { Button } from "@/components/ui". */
+/** Shared UI components. Pages import from here: import { Button } from "@/components/ui". */
 export { Badge, type BadgeTone } from "./Badge";
 export { Button, ButtonLink, IconButton, buttonClasses } from "./Button";
 export { Card, TicketCard } from "./Card";

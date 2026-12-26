@@ -20,7 +20,7 @@ function subscribe(listener: () => void) {
   };
 }
 
-/** Düğmeye her basışta sıradaki tercihe geçilir: sistem -> açık -> koyu -> sistem. */
+/** Each press of the button moves to the next preference: system -> light -> dark -> system. */
 const NEXT: Record<ThemePreference, ThemePreference> = {
   system: "light",
   light: "dark",
@@ -33,7 +33,7 @@ const META = {
   dark: { icon: "moon", label: "Tema: koyu (değiştirmek için tıklayın)" },
 } as const;
 
-/** Açık / koyu / sistem seçimi. Tercih localStorage'da saklanır. */
+/** Light / dark / system switch. The preference is stored in localStorage. */
 export function ThemeToggle() {
   const preference = useSyncExternalStore<ThemePreference>(
     subscribe,
@@ -41,8 +41,8 @@ export function ThemeToggle() {
     () => "system",
   );
 
-  // Geliştirmede Strict Mode <html> özniteliklerini sıfırlayabilir; yeniden uygula.
-  // "system" seçiliyken işletim sistemi teması değişirse de izle.
+  // In development Strict Mode may reset the <html> attributes; reapply.
+  // Also follow operating system theme changes while "system" is selected.
   useLayoutEffect(() => {
     applyTheme(preference);
     if (preference !== "system") return;

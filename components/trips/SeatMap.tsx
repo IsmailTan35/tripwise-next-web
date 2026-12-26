@@ -6,38 +6,38 @@ import type { BusLayout, TripSeat } from "@/lib/api";
 import { cn } from "@/lib/cn";
 
 /**
- * Otobüs koltuk haritası. 2+1 ve 2+2 düzenini çizer; cam kenarı ve tekli
- * koltukları görsel olarak ayırır; boş koltuklar seçilebilir.
+ * Bus seat map. Draws the 2+1 and 2+2 layouts; visually distinguishes window and
+ * single seats; available seats can be selected.
  *
- * Bileşen denetimlidir: seçimi (koltuk numaraları) çağıran taraf tutar.
+ * The component is controlled: the caller holds the selection (seat numbers).
  *
  *   const [selected, setSelected] = useState<number[]>([]);
  *   <SeatMap seats={seats} layout={trip.busLayout} selected={selected} onSelectedChange={setSelected} />
  *
- * Yerleşim API'nin verdiği `row` ve `column` alanlarından çizilir; koridor
- * her zaman sağdaki ikili grubun solundadır:
- *   2+1 (3 sütun) ->  [tekli] | koridor | [koridor yanı][cam]
- *   2+2 (4 sütun) ->  [cam][koridor yanı] | koridor | [koridor yanı][cam]
+ * The layout is drawn from the `row` and `column` fields the API provides; the aisle
+ * is always to the left of the pair on the right:
+ *   2+1 (3 columns) ->  [single] | aisle | [aisle seat][window]
+ *   2+2 (4 columns) ->  [window][aisle seat] | aisle | [aisle seat][window]
  */
 export type SeatMapProps = {
   seats: ReadonlyArray<TripSeat>;
-  /** Yalnızca erişilebilirlik etiketi için; verilmezse sütun sayısından çıkarılır. */
+  /** Only for the accessibility label; if omitted it is inferred from the column count. */
   layout?: BusLayout;
-  /** Seçili koltuk numaraları. */
+  /** Selected seat numbers. */
   selected: ReadonlyArray<number>;
   onSelectedChange?: (selected: number[]) => void;
-  /** Bir rezervasyonda seçilebilecek en çok koltuk. */
+  /** The maximum number of seats selectable in one reservation. */
   maxSelectable?: number;
-  /** Sınır doluyken yeni koltuğa tıklanınca çağrılır (ör. bildirim göstermek için). */
+  /** Called when a new seat is clicked while the limit is reached (e.g. to show a toast). */
   onLimitReached?: () => void;
-  /** true: yalnızca gösterim; koltuklar tıklanamaz. */
+  /** true: display only; seats cannot be clicked. */
   readOnly?: boolean;
   className?: string;
 };
 
 type Slot = TripSeat | null;
 
-/** Bir sıradaki koltukları `column` alanına göre soldan sağa yuvalara dizer (koridor hariç). */
+/** Places the seats of a row into slots from left to right by their `column` field (aisle excluded). */
 export function arrangeRow(rowSeats: ReadonlyArray<TripSeat>, columns: number): Slot[] {
   const slots: Slot[] = Array.from({ length: columns }, () => null);
   for (const seat of rowSeats) {
@@ -78,7 +78,7 @@ function SeatButton({
   onToggle,
 }: {
   seat: TripSeat;
-  /** Camın koltuğun hangi yanında olduğu; cam şeridi o kenara çizilir. */
+  /** Which side of the seat the window is on; the window strip is drawn on that edge. */
   windowSide: "left" | "right" | null;
   isSelected: boolean;
   readOnly: boolean;
@@ -107,7 +107,7 @@ function SeatButton({
       )}
     >
       {seat.number}
-      {/* Cam kenarı: koltuğun cama bakan yanında ince şerit. */}
+      {/* Window seat: a thin strip on the side of the seat facing the window. */}
       {windowSide && (
         <span
           aria-hidden="true"
@@ -118,7 +118,7 @@ function SeatButton({
           )}
         />
       )}
-      {/* Tekli koltuk: köşede dolu nokta. */}
+      {/* Single seat: a filled dot in the corner. */}
       {seat.isSingle && (
         <span
           aria-hidden="true"
@@ -155,7 +155,7 @@ export function SeatMap({
 }: SeatMapProps) {
   const rows = groupRows(seats);
   const columns = seats.reduce((max, seat) => Math.max(max, seat.column), 0);
-  // Koridorun solundaki yuva sayısı: 3 sütunda 1 (tekli), 4 sütunda 2.
+  // Number of slots left of the aisle: 1 with 3 columns (the single), 2 with 4 columns.
   const leftSlots = Math.max(1, columns - 2);
   const resolvedLayout: BusLayout = layout ?? (columns <= 3 ? "2+1" : "2+2");
 
@@ -177,7 +177,7 @@ export function SeatMap({
         aria-label={`Koltuk haritası, ${resolvedLayout} düzeni`}
         className="rounded-t-[2.5rem] rounded-b-2xl border-2 border-line bg-surface px-5 pt-4 pb-5 shadow-card"
       >
-        {/* Otobüsün önü: solda şoför, sağda ön kapı. */}
+        {/* Front of the bus: driver on the left, front door on the right. */}
         <div className="mb-4 flex items-center justify-between border-b border-dashed border-line pb-3 text-muted">
           <Icon name="steering" size={22} />
           <span className="font-mono text-[0.65rem] tracking-[0.3em] uppercase">Ön</span>
@@ -194,7 +194,7 @@ export function SeatMap({
                   return (
                     <div
                       key={seat?.tripSeatId ?? `empty-${index}`}
-                      // Koridor: sol grubun son yuvasından sonra boşluk.
+                      // Aisle: a gap after the last slot of the left group.
                       className={cn("size-11", index === leftSlots - 1 && "mr-7")}
                     >
                       {seat && (

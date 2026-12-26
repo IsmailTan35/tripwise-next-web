@@ -1,13 +1,13 @@
 /**
- * Yönetim uç noktaları: /api/admin/{trips,buses,routes,reservations,companies}.
- * Firma yöneticisi (CompanyAdmin) yalnızca kendi firmasının kayıtlarını görür
- * ve değiştirir; kapsamı API belirteçteki firma kimliğinden uygular, arayüz
- * `companyId` göndererek kapsamı genişletemez.
+ * Admin endpoints: /api/admin/{trips,buses,routes,reservations,companies}.
+ * A company admin (CompanyAdmin) sees and changes only their own company's
+ * records; the API enforces the scope from the company id in the token, the UI
+ * cannot widen it by sending `companyId`.
  *
- * İYİMSER EŞZAMANLILIK: kayıtlar `rowVersion` taşır. Güncelleme isteği
- * okunduğu andaki `rowVersion` değerini geri gönderir; kayıt bu arada başka
- * biri tarafından değiştirildiyse API 409 döner (`isStaleRecord`). Ekran
- * kullanıcının yazdıklarını silmeden kaydı yeniden yüklemesini ister.
+ * OPTIMISTIC CONCURRENCY: records carry a `rowVersion`. An update request sends
+ * back the `rowVersion` value from when the record was read; if someone else
+ * changed the record in the meantime the API returns 409 (`isStaleRecord`). The
+ * screen asks the user to reload the record without discarding what they typed.
  */
 
 import { api } from "./client";
@@ -25,11 +25,11 @@ export type AdminBus = Omit<Dto<"BusDto">, "layout"> & { layout: BusLayout };
 export type AdminRoute = Dto<"RouteDto">;
 
 export type AdminTripListQuery = PageQuery & {
-  /** Yalnızca Admin için anlamlıdır; CompanyAdmin her zaman kendi firmasını görür. */
+  /** Only meaningful for Admin; CompanyAdmin always sees their own company. */
   companyId?: string;
   routeId?: string;
   busId?: string;
-  /** Kalkış günü aralığı (dahil), Türkiye saatiyle. */
+  /** Departure day range (inclusive), in Turkey time. */
   from?: IsoDay;
   to?: IsoDay;
   status?: TripStatus;
@@ -38,17 +38,17 @@ export type AdminTripListQuery = PageQuery & {
 export type CreateTripRequest = {
   routeId: string;
   busId: string;
-  /** Saat dilimi içeren ISO zaman damgası (UTC). Varış, güzergâhın süresinden hesaplanır. */
+  /** ISO timestamp with a time zone (UTC). Arrival is computed from the route's duration. */
   departureAt: IsoDateTime;
   basePrice: number;
-  /** Tekli koltukların taban fiyata eklenen farkı; 2+2 düzeninde etkisizdir. */
+  /** Surcharge added to the base price for single seats; has no effect in the 2+2 layout. */
   singleSeatSurcharge: number;
 };
 
 export type UpdateTripRequest = {
   departureAt: IsoDateTime;
   basePrice: number;
-  /** Kaydın okunduğu andaki sürümü; eskiyse API 409 döner. */
+  /** The record's version from when it was read; if stale the API returns 409. */
   rowVersion: string;
 };
 
@@ -58,7 +58,7 @@ export type AdminReservationListQuery = PageQuery & {
   status?: ReservationStatus;
 };
 
-/** API'nin sefer iş kuralı hataları (422) ve çakışmaları (409). */
+/** The API's trip business rule errors (422) and conflicts (409). */
 export const TRIP_ERROR = {
   busOverlap: "trip.bus_overlap",
   departureInPast: "trip.departure_in_past",
@@ -67,15 +67,15 @@ export const TRIP_ERROR = {
   hasSoldSeats: "trip.has_sold_seats",
 } as const;
 
-/** Bilinen iş kuralı çakışmaları; bunlar "kayıt eskidi" anlamına gelmez. */
+/** Known business rule conflicts; these do not mean "the record is stale". */
 const DOMAIN_CONFLICTS: ReadonlySet<string> = new Set([
   TRIP_ERROR.busOverlap,
   TRIP_ERROR.hasSoldSeats,
 ]);
 
 /**
- * 409 "kayıt başka biri tarafından değiştirildi" mi? Aynı durum kodu iş kuralı
- * çakışmalarında da döner (ör. otobüs o saatte başka seferde); onlar kodlarıyla ayrılır.
+ * Is this 409 a "the record was changed by someone else"? The same status code is also returned
+ * for business rule conflicts (e.g. the bus is on another trip at that time); those are told apart by their codes.
  */
 export function isStaleRecord(err: unknown): boolean {
   return (
@@ -107,12 +107,12 @@ export function updateAdminTrip(id: string, body: UpdateTripRequest): Promise<Ad
   return api.put<AdminTrip>(path("trips", id), body);
 }
 
-/** Seferi iptal eder (durum Cancelled olur); satılmış bileti olan sefer silinemez, iptal edilir. */
+/** Cancels the trip (status becomes Cancelled); a trip with sold tickets cannot be deleted, it is cancelled. */
 export function cancelAdminTrip(id: string): Promise<AdminTrip> {
   return api.post<AdminTrip>(`${path("trips", id)}/cancel`);
 }
 
-/** Yalnızca satışı ve rezervasyonu olmayan sefer silinebilir; aksi hâlde 409. */
+/** Only a trip with no sales and no reservations can be deleted; otherwise 409. */
 export function deleteAdminTrip(id: string): Promise<void> {
   return api.delete(path("trips", id));
 }

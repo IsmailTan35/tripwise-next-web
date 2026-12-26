@@ -22,10 +22,10 @@ const text = (value: unknown): string | undefined =>
   typeof value === "string" && value.trim() ? value.trim() : undefined;
 
 /**
- * Araç çağrısından uygulama içi bağlantı üretir. Yanıt sefer kimliklerini
- * yapılandırılmış olarak taşımaz; bağlantı modelin METNİNDEN değil, aracın
- * PARAMETRELERİNDEN kurulur: arama aynı süzgeçlerle sonuç sayfasında açılır,
- * koltuk listesi o seferin koltuk haritasına gider.
+ * Builds an in-app link from a tool call. The response does not carry trip ids
+ * in structured form; the link is built from the tool's PARAMETERS, not from the
+ * model's TEXT: a search opens on the results page with the same filters,
+ * a seat list goes to that trip's seat map.
  */
 export function toolCallLink(call: ToolCall): { href: string; label: string } | null {
   if (!call.succeeded || !call.arguments) return null;
@@ -60,9 +60,9 @@ export function toolCallLink(call: ToolCall): { href: string; label: string } | 
 }
 
 /**
- * Asistanın yaptığı araç çağrısı: hangi araç, hangi parametrelerle, sonucun
- * tek satırlık özeti. Kullanıcı modelin ne yaptığını görsün diye parametreler
- * gizlenmez.
+ * A tool call the assistant made: which tool, with which parameters, and a
+ * one-line summary of the result. The parameters are not hidden so the user
+ * can see what the model did.
  */
 export function ToolCallIndicator({ call }: { call: ToolCall }) {
   const args = Object.entries(call.arguments ?? {}).filter(

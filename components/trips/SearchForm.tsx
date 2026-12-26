@@ -10,16 +10,16 @@ import { useApiQuery } from "@/lib/hooks/useApiQuery";
 import { useToday } from "@/lib/hooks/useToday";
 import { tripsHref } from "./search-params";
 
-/** Satış ufku: bugünden itibaren 30 gün (ROADMAP bölüm 5). */
+/** Sales horizon: 30 days starting today. */
 const HORIZON_DAYS = 30;
 
 /**
- * Sefer arama formu: nereden, nereye, tarih. Gönderince sonuç sayfasına
- * (/trips?origin=..&destination=..&date=..) gider; arama durumu URL'de yaşar.
- * Ana sayfada boş, sonuç sayfasında geçerli aramayla dolu kullanılır.
+ * Trip search form: origin, destination, date. On submit it goes to the results page
+ * (/trips?origin=..&destination=..&date=..); the search state lives in the URL.
+ * It is used empty on the home page and filled with the current search on the results page.
  *
- * Şehirler `GET /api/stations` yanıtından türetilir. Liste gelene kadar
- * seçimler kapalıdır; alınamazsa formun altında neden ve "Yeniden dene" görünür.
+ * Cities are derived from the `GET /api/stations` response. Until the list arrives the
+ * selects are disabled; if it cannot be fetched, the reason and "Yeniden dene" appear below the form.
  */
 export function SearchForm({
   initial,
@@ -33,14 +33,14 @@ export function SearchForm({
 
   const [origin, setOrigin] = useState(initial?.origin ?? "");
   const [destination, setDestination] = useState(initial?.destination ?? "");
-  // null: kullanıcı henüz tarih seçmedi; "bugün" gösterilir (bkz. useToday).
+  // null: the user has not picked a date yet; "today" is shown (see useToday).
   const [pickedDate, setPickedDate] = useState<string | null>(initial?.date ?? null);
   const [error, setError] = useState<string | null>(null);
 
   const date = pickedDate ?? today;
 
   const cities = useApiQuery("cities", listCities);
-  // URL'den gelen şehir listede yoksa da (ör. elle yazılmış adres) seçili görünsün.
+  // Show a city from the URL as selected even if it is not in the list (e.g. a hand-typed address).
   const cityOptions = [
     ...new Set([...(cities.data ?? []), ...[origin, destination].filter(Boolean)]),
   ].map((city) => ({ value: city, label: city }));

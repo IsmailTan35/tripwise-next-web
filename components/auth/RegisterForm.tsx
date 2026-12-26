@@ -20,7 +20,7 @@ import { AuthCard } from "./AuthCard";
 
 type Fields = "fullName" | "email" | "password" | "passwordRepeat";
 
-/** API'nin doğruladığı (ve hata döndürebileceği) alanlar. */
+/** The fields the API validates (and may return errors for). */
 const API_FIELDS = ["fullName", "email", "password"] as const;
 
 const EMPTY: Record<Fields, string> = { fullName: "", email: "", password: "", passwordRepeat: "" };
@@ -61,10 +61,10 @@ export function RegisterForm() {
         password: values.password,
       });
       toast({ title: "Hesabınız oluşturuldu", tone: "ok" });
-      // Yönlendirmeyi RouteGuard yapar (bkz. LoginForm).
+      // RouteGuard does the redirect (see LoginForm).
     } catch (err) {
       const failure = toFormErrors(err, API_FIELDS);
-      // "Bu e-posta kayıtlı" (409) alan bazında gelmez; yine de ilgili alanın altına yazılır.
+      // "Bu e-posta kayıtlı" (409) does not arrive as a field error; it is still shown under the matching field.
       const emailTaken = err instanceof ApiError && err.code === "auth.email_taken";
       if (emailTaken) failure.fields.email = failure.message;
       setErrors(failure.fields);

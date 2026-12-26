@@ -8,8 +8,8 @@ const WIDTHS = {
 } as const;
 
 /**
- * Standart sayfa düzeni: başlık, açıklama, sağda eylemler ve içerik. Kendi
- * düzenini kuran sayfalar (ör. sohbet) bunu kullanmak zorunda değil.
+ * Standard page layout: title, description, actions on the right and content. Pages
+ * that build their own layout (e.g. chat) do not have to use it.
  */
 export function Page({
   title,
@@ -21,7 +21,7 @@ export function Page({
 }: {
   title: string;
   description?: ReactNode;
-  /** Başlığın üstündeki küçük etiket (ör. bölüm adı). */
+  /** The small label above the title (e.g. section name). */
   eyebrow?: ReactNode;
   actions?: ReactNode;
   width?: keyof typeof WIDTHS;

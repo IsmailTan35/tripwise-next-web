@@ -2,40 +2,40 @@ import type { IconName } from "@/components/ui/Icon";
 import type { Role, User } from "@/lib/api";
 
 /**
- * Uygulamanın rota tablosu: üst gezinme ve rota koruması buradan okur.
+ * The application's route table: the top navigation and the route guard read from here.
  *
- * YENİ SAYFA EKLEMEK:
- *   1. Aşağıdaki ROUTES dizisine bir satır ekleyin.
- *   2. `app/<yol>/page.tsx` dosyasını (ve gerekiyorsa `components/<alan>/`
- *      klasörünü) oluşturun.
- * Kabuk gerisini halleder; başka dosyaya dokunmak gerekmez. Başka satırları
- * yeniden sıralamayın ya da biçimlendirmeyin (paralel oturumlar çakışmasın).
+ * ADDING A NEW PAGE:
+ *   1. Add an entry to the ROUTES array below.
+ *   2. Create `app/<path>/page.tsx` (and, if needed, the `components/<area>/`
+ *      folder).
+ * The shell handles the rest; no other file needs to be touched. Do not reorder
+ * or reformat the other entries (so parallel sessions do not conflict).
  *
- * Bir alt yol üstündeki satırın kuralını devralır: "/admin" satırı
- * "/admin/trips/42" yolunu da korur. Alt yola farklı kural gerekirse ona
- * ayrı bir satır yazın; en uzun eşleşen satır geçerlidir.
+ * A sub-path inherits the rule of the entry above it: the "/admin" entry
+ * also guards "/admin/trips/42". If a sub-path needs a different rule, give it
+ * its own entry; the longest matching entry wins.
  */
 
 export type RouteAccess =
-  /** Herkes görebilir. */
+  /** Visible to everyone. */
   | "public"
-  /** Yalnızca giriş yapmamış kullanıcı (giriş, kayıt); giriş yapmışsa ana sayfaya döner. */
+  /** Signed-out users only (login, register); a signed-in user is sent back to the home page. */
   | "guest"
-  /** Giriş gerekir; yoksa /login?next=... adresine yönlendirilir. */
+  /** Requires sign-in; otherwise redirects to /login?next=... */
   | "auth"
-  /** Giriş ve listedeki rollerden biri gerekir. */
+  /** Requires sign-in and one of the listed roles. */
   | Role[];
 
 export type RouteDef = {
   href: string;
-  /** Gezinme etiketi. */
+  /** Navigation label. */
   label: string;
   access: RouteAccess;
-  /** Verilirse üst gezinmede görünür. */
+  /** If set, the route appears in the top navigation. */
   icon?: IconName;
-  /** false: gezinmede gösterilmez (yalnızca koruma kuralı). */
+  /** false: not shown in the navigation (guard rule only). */
   nav?: boolean;
-  /** Bu yollardayken de gezinme öğesi etkin görünür (ör. arama sonuçları). */
+  /** The navigation item also shows as active on these paths (e.g. search results). */
   activeOn?: string[];
 };
 
@@ -55,7 +55,7 @@ function matches(href: string, pathname: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** Yola uyan en özgül (en uzun) rota tanımı; tabloda yoksa null (herkese açık sayılır). */
+/** The most specific (longest) route definition matching the path; null if not in the table (treated as public). */
 export function findRoute(pathname: string): RouteDef | null {
   let best: RouteDef | null = null;
   for (const route of ROUTES) {
@@ -68,7 +68,7 @@ export function findRoute(pathname: string): RouteDef | null {
 
 export type AccessDecision = "allow" | "login" | "forbidden" | "home";
 
-/** Bir kullanıcının (yoksa null) bir erişim kuralı karşısındaki durumu. */
+/** Where a user (null if none) stands against an access rule. */
 export function decideAccess(access: RouteAccess, user: User | null): AccessDecision {
   if (access === "public") return "allow";
   if (access === "guest") return user ? "home" : "allow";
@@ -77,7 +77,7 @@ export function decideAccess(access: RouteAccess, user: User | null): AccessDeci
   return access.some((role) => user.roles.includes(role)) ? "allow" : "forbidden";
 }
 
-/** Üst gezinmede bu kullanıcıya gösterilecek öğeler. */
+/** The items shown to this user in the top navigation. */
 export function visibleNavItems(user: User | null): RouteDef[] {
   return ROUTES.filter(
     (route) => route.nav !== false && route.icon && decideAccess(route.access, user) === "allow",
@@ -91,8 +91,8 @@ export function isNavItemActive(route: RouteDef, pathname: string): boolean {
 }
 
 /**
- * Giriş sonrası dönülecek adres. Yalnızca uygulama içi yollar kabul edilir;
- * "//evil.example" ya da tam URL verilirse ana sayfaya düşer (açık yönlendirme önlemi).
+ * The address to return to after sign-in. Only in-app paths are accepted;
+ * "//evil.example" or a full URL falls back to the home page (open redirect protection).
  */
 export function safeNextPath(next: string | null | undefined): string {
   if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) return "/";

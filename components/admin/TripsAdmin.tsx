@@ -50,16 +50,16 @@ const STATUS_OPTIONS = (Object.keys(TRIP_STATUS) as TripStatus[]).map((value) =>
 type Pending = { kind: "cancel" | "delete"; trip: AdminTrip };
 
 /**
- * Sefer yönetimi: liste (süzgeçli, sayfalı), oluşturma, düzenleme, iptal ve
- * silme. Firma yöneticisi yalnızca kendi firmasının seferlerini görür; kapsamı
- * API uygular.
+ * Trip management: list (filtered, paged), create, edit, cancel and
+ * delete. A company admin sees only their own company's trips; the API
+ * enforces the scope.
  */
 export function TripsAdmin() {
   const toast = useToast();
   const scope = useCompanyScope();
   const today = useToday();
 
-  // Varsayılan: bugünden sonraki seferler. null = kullanıcı henüz dokunmadı.
+  // Default: trips from today onward. null = the user has not touched it yet.
   const [fromInput, setFromInput] = useState<string | null>(null);
   const [to, setTo] = useState("");
   const [status, setStatus] = useState<TripStatus | "">("");
@@ -88,7 +88,7 @@ export function TripsAdmin() {
         signal,
       ),
   );
-  // Form ve süzgeç seçenekleri: firma başına birkaç kayıt; tek sayfada alınır.
+  // Form and filter options: a few records per company; fetched in a single page.
   const routes = useApiQuery(`admin-routes:${companyId}`, (signal) =>
     listAdminRoutes({ companyId, pageSize: 100 }, signal),
   );
@@ -96,7 +96,7 @@ export function TripsAdmin() {
     listAdminBuses({ companyId, pageSize: 100 }, signal),
   );
 
-  // Süzgeç değişince ilk sayfaya dönülür.
+  // When a filter changes, go back to the first page.
   const filter = <T,>(setter: (value: T) => void) => (value: T) => {
     setter(value);
     setPage(1);
@@ -122,7 +122,7 @@ export function TripsAdmin() {
     } finally {
       setWorking(false);
       setPending(null);
-      trips.reload(); // başarıda da hatada da güncel durum gösterilir
+      trips.reload(); // the current state is shown on success and on failure alike
     }
   };
 
@@ -300,7 +300,7 @@ export function TripsAdmin() {
           buses={buses.data.items}
           onClose={() => {
             setForm(null);
-            // Pencere 409 sonrası kapatılmış olabilir; liste güncel kaydı göstersin.
+            // The dialog may have been closed after a 409; make the list show the current record.
             trips.reload();
           }}
           onSaved={(saved, mode) => {

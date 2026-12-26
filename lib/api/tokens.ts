@@ -1,32 +1,32 @@
 /**
- * Belirteç deposu. Gerekçe ve ödünleşim README'de ("Oturum ve belirteçler").
+ * Token store. The rationale and trade-off are in the README ("Session and tokens").
  *
- * - Erişim belirteci (JWT, 15 dakika) bellekte ve sessionStorage'da durur:
- *   sekmeye özeldir, sekme kapanınca silinir. sessionStorage'a yazılmasının
- *   nedeni sayfa yenilemesidir: yalnızca bellekte dursaydı her yenilemede
- *   yenileme belirteci harcanırdı (aşağıya bakın).
- * - Yenileme belirteci localStorage'da durur ki oturum sekme kapanınca da
- *   sürsün. TEK KULLANIMLIKTIR: API her yenilemede yenisini verir ve eski bir
- *   belirtecin ikinci kullanımını saldırı sayıp tüm oturumları kapatır. Bu
- *   yüzden ne kadar az harcanırsa o kadar iyi (yanıtı yarıda kesilen bir
- *   yenileme, belirteci sunucuda harcanmış ama tarayıcıda eski bırakır).
+ * - The access token (JWT, 15 minutes) lives in memory and in sessionStorage:
+ *   it is per tab and is deleted when the tab closes. It is written to
+ *   sessionStorage because of page reloads: if it lived only in memory, every
+ *   reload would spend the refresh token (see below).
+ * - The refresh token lives in localStorage so the session survives closing
+ *   the tab. It is SINGLE-USE: the API issues a new one on every refresh and
+ *   treats a second use of an old token as an attack, closing all sessions.
+ *   So the less it is spent the better (a refresh whose response is cut off
+ *   leaves the token spent on the server but stale in the browser).
  *
- * Bu modül React'ten bağımsızdır; istemci (client.ts) ve oturum sağlayıcısı
- * (lib/auth) buradan okur.
+ * This module is independent of React; the client (client.ts) and the session
+ * provider (lib/auth) read from here.
  */
 
 const REFRESH_KEY = "tripwise-refresh-token";
 const ACCESS_KEY = "tripwise-access-token";
 
-/** Bitişe bu kadar kala belirteç "bayat" sayılır; istek yoldayken dolmasın diye. */
+/** The token counts as "stale" this long before expiry, so it does not expire while a request is in flight. */
 const EXPIRY_MARGIN_MS = 30_000;
 
 type AccessToken = { token: string; expiresAt: number };
 
-/** undefined: sessionStorage henüz okunmadı. */
+/** undefined: sessionStorage has not been read yet. */
 let access: AccessToken | null | undefined;
 
-/** Oturum istemci tarafından düşürüldüğünde (yenileme reddedildi) haber verilenler. */
+/** Those notified when the client drops the session (refresh rejected). */
 const sessionLostListeners = new Set<() => void>();
 
 function readAccess(): AccessToken | null {
@@ -48,7 +48,7 @@ export function getAccessToken(): string | null {
   return readAccess()?.token ?? null;
 }
 
-/** Erişim belirteci var ve bitişine güvenli bir pay kalmış mı. */
+/** Whether there is an access token with a safe margin left before it expires. */
 export function hasFreshAccessToken(): boolean {
   const current = readAccess();
   return !!current && current.expiresAt - EXPIRY_MARGIN_MS > Date.now();
@@ -65,17 +65,17 @@ export function getRefreshToken(): string | null {
 export function setTokens(tokens: {
   accessToken: string;
   refreshToken: string;
-  /** Erişim belirtecinin bitişi (ISO 8601). */
+  /** Expiry of the access token (ISO 8601). */
   expiresAt: string;
 }): void {
   const expiresAt = Date.parse(tokens.expiresAt);
-  // Bitiş okunamazsa belirteç hemen bayat sayılır; ilk istek yeniler.
+  // If the expiry cannot be parsed the token counts as stale right away; the first request refreshes it.
   access = { token: tokens.accessToken, expiresAt: Number.isNaN(expiresAt) ? 0 : expiresAt };
   try {
     window.sessionStorage.setItem(ACCESS_KEY, JSON.stringify(access));
     window.localStorage.setItem(REFRESH_KEY, tokens.refreshToken);
   } catch {
-    // depolama kapalı: oturum yalnızca bu sayfa yüklemesi boyunca sürer
+    // storage unavailable: the session only lasts for this page load
   }
 }
 
@@ -85,7 +85,7 @@ export function clearTokens(): void {
     window.sessionStorage.removeItem(ACCESS_KEY);
     window.localStorage.removeItem(REFRESH_KEY);
   } catch {
-    // depolama kapalı
+    // storage unavailable
   }
 }
 
@@ -100,7 +100,7 @@ export function notifySessionLost(): void {
   sessionLostListeners.forEach((listener) => listener());
 }
 
-/** Başka bir sekmede çıkış yapılırsa (yenileme belirteci silinirse) haber verir. */
+/** Notifies when the user signs out in another tab (the refresh token is removed). */
 export function onRefreshTokenRemoved(listener: () => void): () => void {
   const handler = (event: StorageEvent) => {
     if (event.key === REFRESH_KEY && event.newValue === null) listener();

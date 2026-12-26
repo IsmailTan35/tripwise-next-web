@@ -14,8 +14,8 @@ import { formatMoney } from "@/lib/format";
 import { nextAttempt, outcomeOf, type PaymentAttempt } from "./payment-attempt";
 
 /**
- * Sahte ödeme servisinin test kartları (tripwise-api README). Sonuç kart
- * numarasına göre belirlenir; gerçek kart numarası hiçbir yere gitmez.
+ * Test cards of the mock payment service (tripwise-api README). The outcome is
+ * decided by the card number; no real card number goes anywhere.
  */
 const TEST_CARDS: ReadonlyArray<{ number: string; label: string; note: string }> = [
   { number: "4242 4242 4242 4242", label: "Başarılı", note: "Ödeme alınır, bilet kesilir" },
@@ -30,7 +30,7 @@ type Fields = "cardHolderName" | "cardNumber" | "expiry" | "cvv";
 
 type Failure = { tone: NoticeTone; title: string; detail: string; retrySameKey: boolean };
 
-/** Sunucudaki denetimle aynı: 12-19 rakam ve Luhn sağlaması. */
+/** Same as the server-side check: 12-19 digits and the Luhn checksum. */
 function isValidCardNumber(value: string): boolean {
   const digits = value.replace(/[\s-]/g, "");
   if (!/^\d{12,19}$/.test(digits)) return false;
@@ -46,7 +46,7 @@ function isValidCardNumber(value: string): boolean {
   return sum % 10 === 0;
 }
 
-/** "1230" -> "12/30"; yalnızca rakamlar kalır. */
+/** "1230" -> "12/30"; only digits are kept. */
 function formatExpiry(value: string): string {
   const digits = value.replace(/\D/g, "").slice(0, 4);
   return digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits;
@@ -68,7 +68,7 @@ function parseExpiry(value: string): { month: number; year: number } | null {
   return { month, year: 2000 + Number(match[2]) };
 }
 
-/** Hatanın kullanıcıya gösterilecek hâli; 402, 503 ve 409 ayrı ayrı anlatılır. */
+/** The user-facing form of the error; 402, 503 and 409 are each explained separately. */
 function describeFailure(err: unknown): Failure {
   const detail = errorMessage(err);
   const code = err instanceof ApiError ? err.code : undefined;
@@ -123,12 +123,12 @@ function describeFailure(err: unknown): Failure {
 }
 
 /**
- * Ödeme adımı (SAHTE ödeme servisi). `POST /api/reservations/{id}/payments`
- * çağrılır; `Idempotency-Key` başlığı zorunludur.
+ * Payment step (MOCK payment service). Calls `POST /api/reservations/{id}/payments`;
+ * the `Idempotency-Key` header is required.
  *
- * Anahtarın yaşam döngüsü `./payment-attempt.ts` içindedir; bu bileşen yalnızca
- * iki şey yapar: gönderimden önce `nextAttempt` ile denemeyi alır, hatadan
- * sonra `outcomeOf` ile anahtarı tutup tutmayacağına karar verir.
+ * The key's lifecycle lives in `./payment-attempt.ts`; this component does only
+ * two things: before submitting it gets the attempt with `nextAttempt`, after an
+ * error it decides with `outcomeOf` whether to keep the key.
  */
 export function PaymentStep({
   reservation,
@@ -139,10 +139,10 @@ export function PaymentStep({
 }: {
   reservation: Reservation;
   defaultCardHolder: string;
-  /** Süre dolduğunda form kilitlenir. */
+  /** The form locks when the hold expires. */
   disabled?: boolean;
   onPaid: (reservation: Reservation) => void;
-  /** Rezervasyon artık ödenebilir değil (409): üst bileşen yeniden yükler. */
+  /** The reservation is no longer payable (409): the parent component reloads it. */
   onStale: (message: string) => void;
 }) {
   const [values, setValues] = useState<Record<Fields, string>>({
@@ -156,13 +156,13 @@ export function PaymentStep({
   const [submitting, setSubmitting] = useState(false);
 
   /**
-   * Geçerli ödeme denemesi (anahtar + gövde özeti). `ref` asıl kaynaktır:
-   * art arda gelen iki gönderim aynı render'ı beklemeden aynı anahtarı görür.
-   * `shownAttempt` yalnızca ekrandaki "deneme anahtarı" satırı içindir.
+   * The current payment attempt (key + body fingerprint). The `ref` is the source of truth:
+   * two submissions in a row see the same key without waiting for the same render.
+   * `shownAttempt` is only for the "deneme anahtarı" line on screen.
    */
   const attemptRef = useRef<PaymentAttempt | null>(null);
   const [shownAttempt, setShownAttempt] = useState<PaymentAttempt | null>(null);
-  /** Yanıt beklenirken ikinci gönderimi (çift tıklama, Enter) yutar. */
+  /** Swallows a second submission (double click, Enter) while waiting for the response. */
   const inFlight = useRef(false);
 
   const set = (field: Fields, value: string) => {
@@ -194,8 +194,8 @@ export function PaymentStep({
       cvv: values.cvv,
     };
 
-    // IDEMPOTENCY: form değişmediyse önceki denemenin anahtarı yeniden kullanılır
-    // (yeniden deneme), değiştiyse yeni anahtar üretilir. Anahtar başka yerde üretilmez.
+    // IDEMPOTENCY: if the form has not changed, the previous attempt's key is reused
+    // (a retry); if it has, a new key is generated. The key is generated nowhere else.
     const attempt = nextAttempt(attemptRef.current, reservation.id, body);
     attemptRef.current = attempt;
     setShownAttempt(attempt);
@@ -205,7 +205,7 @@ export function PaymentStep({
     setFailure(null);
     try {
       const payment = await payReservation(reservation.id, body, attempt.key);
-      attemptRef.current = null; // deneme başarıyla bitti
+      attemptRef.current = null; // the attempt completed successfully
       onPaid(payment.reservation);
     } catch (err) {
       const outcome = outcomeOf(err);
@@ -214,8 +214,8 @@ export function PaymentStep({
         onStale(errorMessage(err));
         return;
       }
-      // "same-key": sonuç bilinmiyor, anahtar KORUNUR; sonraki gönderim aynı anahtarla gider.
-      // "new-key": kesin yanıt geldi, deneme bitti; sonraki gönderim yeni anahtar üretir.
+      // "same-key": the outcome is unknown, the key is KEPT; the next submission goes with the same key.
+      // "new-key": a definitive response arrived, the attempt is over; the next submission generates a new key.
       if (outcome === "new-key") attemptRef.current = null;
 
       if (err instanceof ApiError && err.kind === "validation") {
@@ -353,7 +353,7 @@ export function PaymentStep({
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* Mülakat gösterimi: yeniden denemede anahtarın değişmediği ekranda görülür. */}
+        {/* Interview demo: the screen shows that the key does not change on a retry. */}
         <p className="font-mono text-xs text-muted" data-testid="idempotency-key">
           {shownAttempt ? (
             <>

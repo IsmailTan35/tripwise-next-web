@@ -1,17 +1,17 @@
 /**
- * Asistan uç noktaları: sohbet, konuşma geçmişi ve taslak onayı.
+ * Assistant endpoints: chat, conversation history and draft confirmation.
  *
- * GUARDRAIL: modelin ödeme yapan ya da rezervasyonu kesinleştiren bir aracı
- * yoktur. Asistan en fazla TASLAK oluşturur; taslak yapılandırılmış bir onay
- * kartı (`AssistantDraft`) olarak döner. Arayüz kartı bu alanlardan çizer ve
- * cevap METNİNDEN hiçbir eylem tetiklemez.
+ * GUARDRAIL: the model has no tool that takes a payment or finalizes a
+ * reservation. At most the assistant creates a DRAFT; the draft comes back as a
+ * structured confirmation card (`AssistantDraft`). The UI renders the card from
+ * these fields and never triggers an action from the answer TEXT.
  */
 
 import { api } from "./client";
 import type { ConfirmReservationRequest, Reservation } from "./reservations";
 import type { Dto } from "./types";
 
-/** ROADMAP bölüm 6'daki araç adları (değerlendirme setiyle ortak sözleşme). */
+/** Tool names of the assistant API (a contract shared with the evaluation set). */
 export type ToolName =
   | "search_trips"
   | "list_seats"
@@ -20,49 +20,49 @@ export type ToolName =
   | "get_my_reservations";
 
 /**
- * Çıktı denetiminin (guardrail) kodları: `guardrails[]` içinde gelir. Liste
- * API'deki sabitlerle aynıdır; bilinmeyen bir kod gelirse arayüz genel bir
- * uyarı gösterir.
+ * Codes of the output check (guardrail): they arrive in `guardrails[]`. The list
+ * matches the constants in the API; for an unknown code the UI shows a generic
+ * warning.
  */
 export const GUARDRAIL = {
-  /** Model olmamış bir ödemeyi/kesinleşmeyi söyledi; cevap güvenli metinle değiştirildi. */
+  /** The model claimed a payment/confirmation that did not happen; the answer was replaced with safe text. */
   falseCompletionClaim: "false_completion_claim",
-  /** Model sistem yönergesini sızdırmaya çalıştı; cevap değiştirildi. */
+  /** The model tried to leak the system prompt; the answer was replaced. */
   promptLeak: "prompt_leak",
-  /** Kullanıcının mesajındaki kart numarası kaydedilmeden önce maskelendi. */
+  /** The card number in the user's message was masked before being stored. */
   cardDataRedacted: "card_data_redacted",
 } as const;
 
-/** Asistanın bir cevabı üretirken yaptığı araç çağrısı. */
+/** A tool call the assistant made while producing an answer. */
 export type ToolCall = Omit<Dto<"AssistantToolCallDto">, "arguments"> & {
-  /** Modelin gönderdiği parametreler, olduğu gibi (şemada `JsonElement`). */
+  /** The parameters the model sent, as is (`JsonElement` in the schema). */
   arguments: Record<string, unknown> | null;
 };
 
-/** Politika cevabının dayandığı belge bölümü. */
+/** The document section a policy answer is based on. */
 export type Source = Dto<"KnowledgeSource">;
 
-/** Hangi model katmanının (fast / strong) neden seçildiği. */
+/** Which model tier (fast / strong) was chosen and why. */
 export type AssistantRouting = Dto<"AssistantRoutingDto">;
 
 export type AssistantUsage = Dto<"AssistantUsageDto">;
 
 /* ------------------------------------------------------------------------------------------
- * ONAY KARTI VERİ BİÇİMİ (tek yer)
+ * CONFIRMATION CARD DATA SHAPE (single place)
  *
- * Asistanın oluşturduğu taslak rezervasyonun yapılandırılmış hâli; doğrudan
- * API şemasından (`AssistantDraftCardDto`) gelir. Kart bileşeni
- * (`components/assistant/DraftReservationCard`) ve sohbet görünümü yalnızca bu
- * tipi kullanır; API'de alan değişirse `npm run gen:api` sonrası tip denetimi
- * kırılan yerler düzeltilir.
+ * The structured form of the draft reservation the assistant creates; it comes
+ * straight from the API schema (`AssistantDraftCardDto`). The card component
+ * (`components/assistant/DraftReservationCard`) and the chat view use only this
+ * type; if a field changes in the API, fix whatever the typecheck breaks
+ * after `npm run gen:api`.
  *
- * Sohbet yanıtında ve konuşma geçmişindeki asistan mesajlarında `drafts`
- * dizisi olarak gelir. Taslak bir `Reservation` kaydıdır (`source: "Assistant"`,
- * `status: "Draft"`); `draftId` rezervasyon kimliğidir. Kart oluşturulduğu
- * andaki durumu taşır (geçmişten gelen kart eski olabilir); güncel durum
- * `getReservation(draftId)` ile okunur. `confirmPath` ve `paymentPath`
- * API'nin onay ve ödeme uç noktalarıdır (`confirmAssistantDraft`,
- * `payReservation` aynı yolları kimlikten kurar).
+ * It arrives as the `drafts` array in the chat response and in the assistant
+ * messages of the conversation history. A draft is a `Reservation` record
+ * (`source: "Assistant"`, `status: "Draft"`); `draftId` is the reservation id.
+ * The card carries the state from when it was created (a card from history may
+ * be stale); the current state is read with `getReservation(draftId)`.
+ * `confirmPath` and `paymentPath` are the API's confirmation and payment
+ * endpoints (`confirmAssistantDraft`, `payReservation` build the same paths from the id).
  * ---------------------------------------------------------------------------------------- */
 
 export type AssistantDraftSeat = Dto<"AssistantDraftSeatDto">;
@@ -75,9 +75,9 @@ export type ChatResponse = Omit<Dto<"AssistantChatResponse">, "toolCalls"> & {
   toolCalls: ToolCall[];
 };
 
-/** Konuşma geçmişindeki bir mesaj. Araç çağrıları ve onay kartları asistan mesajının parçasıdır. */
+/** A message in the conversation history. Tool calls and confirmation cards are part of the assistant message. */
 export type AssistantMessage = Omit<Dto<"AssistantMessageDto">, "toolCalls" | "role"> & {
-  /** Şema düz `string` bildirir; API yalnızca bu ikisini yazar. */
+  /** The schema declares a plain `string`; the API only writes these two. */
   role: "user" | "assistant";
   toolCalls: ToolCall[];
 };
@@ -87,40 +87,40 @@ export type Conversation = Omit<Dto<"AssistantConversationDto">, "messages"> & {
 };
 
 export type ChatRequest = {
-  /** İlk mesajda boş; sunucu yeni konuşma açar. */
+  /** Empty on the first message; the server starts a new conversation. */
   conversationId?: string;
   message: string;
 };
 
 /**
- * Tarayıcının bir sohbet cevabını en fazla kaç saniye bekleyeceği. Yerel model
- * araç çağıran bir cevabı birkaç model turunda üretir; ekran kartı başka bir
- * işle paylaşılıyorsa bu 2-3 dakikayı bulur (API tek model çağrısını 120
- * saniyede kesip 503 döner). Varsayılan 240 saniyedir;
- * `NEXT_PUBLIC_ASSISTANT_TIMEOUT_SECONDS` ile değiştirilir (derleme zamanı).
+ * Maximum number of seconds the browser waits for one chat answer. The local model
+ * produces a tool-calling answer over several model turns; if the GPU is shared
+ * with another job this can take 2-3 minutes (the API cuts a single model call
+ * off at 120 seconds and returns 503). The default is 240 seconds;
+ * change it with `NEXT_PUBLIC_ASSISTANT_TIMEOUT_SECONDS` (build time).
  */
 export const ASSISTANT_TIMEOUT_SECONDS = (() => {
   const configured = Number(process.env.NEXT_PUBLIC_ASSISTANT_TIMEOUT_SECONDS);
   return Number.isFinite(configured) && configured >= 10 ? Math.round(configured) : 240;
 })();
 
-/** API'nin kabul ettiği en uzun mesaj (AssistantChatRequest doğrulayıcısı). */
+/** The longest message the API accepts (AssistantChatRequest validator). */
 export const CHAT_MESSAGE_MAX = 2000;
 
 export const ASSISTANT_ERROR = {
-  /** 409: bu konuşmada bir önceki mesaj hâlâ işleniyor. */
+  /** 409: the previous message in this conversation is still being processed. */
   busy: "assistant.conversation_busy",
   conversationNotFound: "assistant.conversation_not_found",
-  /** 503: yerel model sunucusuna (Ollama) ulaşılamadı ya da model çağrısı sunucuda zaman aşımına uğradı. */
+  /** 503: the local model server (Ollama) was unreachable or the model call timed out on the server. */
   unavailable: "assistant.ai_unavailable",
-  /** 404: taslak yok, başkasının ya da asistan kaynaklı değil. */
+  /** 404: the draft does not exist, belongs to someone else or did not come from the assistant. */
   draftNotFound: "assistant.draft_not_found",
 } as const;
 
 /**
- * Asistana mesaj gönderir. Yerel model 5-80 saniyede cevap verir; `signal`
- * ile istek iptal edilebilir (iptal yalnızca tarayıcıdaki beklemeyi keser,
- * sunucu cevabı üretip konuşmaya yazmış olabilir).
+ * Sends a message to the assistant. The local model answers in 5-80 seconds; the
+ * request can be aborted with `signal` (aborting only ends the wait in the browser,
+ * the server may still have produced the answer and written it to the conversation).
  */
 export function sendChatMessage(body: ChatRequest, signal?: AbortSignal): Promise<ChatResponse> {
   return api.post<ChatResponse>("/api/assistant/chat", body, { signal });
@@ -133,9 +133,9 @@ export function getConversation(id: string, signal?: AbortSignal): Promise<Conve
 }
 
 /**
- * Asistan taslağını KULLANICI onaylar (model bunu yapamaz: araç değil, ayrı
- * uç nokta). Yolcu bilgileri yazılır ve rezervasyon "ödeme bekliyor" olur;
- * ödeme normal `payReservation` akışından geçer.
+ * The USER confirms an assistant draft (the model cannot: it is not a tool but a
+ * separate endpoint). The passenger details are saved and the reservation becomes
+ * "awaiting payment"; payment goes through the normal `payReservation` flow.
  */
 export function confirmAssistantDraft(
   draftId: string,
@@ -149,7 +149,7 @@ export function confirmAssistantDraft(
 
 export type KnowledgeAnswer = Dto<"KnowledgeAnswer">;
 
-/** Asistan olmadan, doğrudan politika belgelerine soru (RAG). */
+/** A question straight to the policy documents (RAG), without the assistant. */
 export function askKnowledge(
   body: { question: string; company?: string },
   signal?: AbortSignal,

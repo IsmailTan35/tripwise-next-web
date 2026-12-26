@@ -16,8 +16,8 @@ const WINDOW_OPTIONS: ReadonlyArray<{ value: TimeWindow | "all"; label: string }
 ];
 
 /**
- * Sonuç süzgeçleri: zaman dilimi, azami fiyat, firma. Durumu kendisi tutmaz;
- * değer URL'den gelir, değişiklik `onChange` ile bildirilir (bkz. TripResults).
+ * Result filters: time window, maximum price, company. It holds no state of its own;
+ * the value comes from the URL and changes are reported via `onChange` (see TripResults).
  */
 export function TripFilters({
   values,
@@ -25,7 +25,7 @@ export function TripFilters({
   onChange,
 }: {
   values: TripFilterValues;
-  /** undefined: firma listesi yükleniyor ya da alınamadı; seçim devre dışı kalır. */
+  /** undefined: the company list is loading or could not be fetched; the select stays disabled. */
   companies: Company[] | undefined;
   onChange: (values: TripFilterValues) => void;
 }) {
@@ -47,7 +47,7 @@ export function TripFilters({
         />
       </div>
 
-      {/* key: URL'deki değer değişince (ör. süzgeçler temizlenince) alan sıfırlanır. */}
+      {/* key: when the value in the URL changes (e.g. the filters are cleared) the field resets. */}
       <MaxPriceField
         key={values.maxPrice ?? "none"}
         value={values.maxPrice}
@@ -78,7 +78,7 @@ export function TripFilters({
   );
 }
 
-/** Yazarken her tuşta arama yapmamak için değer Enter ya da odak kaybında bildirilir. */
+/** To avoid searching on every keystroke, the value is reported on Enter or on blur. */
 function MaxPriceField({
   value,
   onCommit,

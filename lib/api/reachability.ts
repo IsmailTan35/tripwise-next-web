@@ -1,6 +1,6 @@
 /**
- * API'ye ulaşılıp ulaşılamadığının paylaşılan durumu. İstemci her isteğin
- * sonucunda günceller; kabuktaki uyarı şeridi `useSyncExternalStore` ile okur.
+ * Shared state of whether the API is reachable. The client updates it with the
+ * outcome of every request; the banner in the shell reads it with `useSyncExternalStore`.
  */
 
 export type Reachability = "unknown" | "online" | "offline";

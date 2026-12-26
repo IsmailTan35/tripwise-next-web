@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { check, collectErrors, email, hasErrors, required, type FieldErrors } from "@/lib/validation";
 import { AuthCard } from "./AuthCard";
 
-/** Sahte veri kipinde deneme hesapları; gerçek API'de gösterilmez. */
+/** Demo accounts in mock data mode; not shown with the real API. */
 const MOCK_ACCOUNTS = [
   { label: "Yolcu", email: "yolcu@tripwise.test" },
   { label: "Firma yetkilisi", email: "firma@tripwise.test" },
@@ -49,10 +49,10 @@ export function LoginForm() {
     try {
       const user = await login({ email: values.email.trim(), password: values.password });
       toast({ title: `Hoş geldiniz, ${user.fullName}`, tone: "ok" });
-      // Yönlendirmeyi RouteGuard yapar: oturum açılınca "guest" sayfasından ?next adresine geçer.
+      // RouteGuard does the redirect: once signed in it moves from the "guest" page to the ?next address.
     } catch (err) {
-      // Alan hataları (400) ilgili alanın altına; hatalı parola (401), kilitli
-      // hesap (403) ve deneme sınırı (429) genel uyarıya düşer.
+      // Field errors (400) go under the matching field; a wrong password (401), a locked
+      // account (403) and the attempt limit (429) land in the general notice.
       const failure = toFormErrors(err, FIELDS);
       setErrors(failure.fields);
       setFormError(failure.message);

@@ -1,15 +1,15 @@
 /**
- * Sahte veri katmanı: NEXT_PUBLIC_API_MOCK=1 iken client.ts istekleri gerçek
- * `fetch` yerine buraya yollar. Gerçek API gibi `Response` döndürür (başarıda
- * JSON, hatada ProblemDetails); bu yüzden kimlik başlığı, 401 yenilemesi ve
- * hata çevirisi sahte veriyle de aynı yoldan geçer.
+ * Mock data layer: when NEXT_PUBLIC_API_MOCK=1, client.ts sends requests here
+ * instead of the real `fetch`. Like the real API it returns a `Response` (JSON on
+ * success, ProblemDetails on error); so the auth header, the 401 refresh and
+ * the error conversion take the same path with mock data too.
  *
- * Yanıt biçimleri gerçek API'yle aynıdır (tipler `generated/schema.d.ts`
- * üzerinden gelir): sayfalı sözlük listeleri, camelCase alan hataları, `code`.
+ * Response shapes match the real API (the types come from
+ * `generated/schema.d.ts`): paged lookup lists, camelCase field errors, `code`.
  *
- * Kapsam: sağlık, giriş/kayıt/yenileme/çıkış/me, duraklar, firmalar,
- * sefer arama, sefer ayrıntısı, koltuk listesi. Diğer uç noktalar 404 döner;
- * yeni bir uç nokta eklemek için aşağıdaki ROUTES dizisine bir satır ekleyin.
+ * Scope: health, login/register/refresh/logout/me, stations, companies,
+ * trip search, trip detail, seat list. Other endpoints return 404;
+ * to add a new endpoint, add an entry to the ROUTES array below.
  */
 
 import type { AuthResponse, User } from "../auth";
@@ -39,7 +39,7 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-/** Sözlük listeleri gerçek API'de de sayfalı zarfla döner. */
+/** Lookup lists come back in the paged envelope in the real API too. */
 function paged<T>(all: T[], url: URL): Response {
   const page = Math.max(1, Number(url.searchParams.get("page")) || 1);
   const pageSize = Math.min(100, Math.max(1, Number(url.searchParams.get("pageSize")) || 20));
@@ -67,11 +67,11 @@ function problem(status: number, title: string, extra: Partial<ProblemDetails> =
   });
 }
 
-/* ---- Kullanıcılar ve belirteçler ---- */
+/* ---- Users and tokens ---- */
 
 type StoredUser = User & { password: string };
 
-/** Kayıt olan kullanıcılar sekme kapanana kadar sessionStorage'da yaşar. */
+/** Registered users live in sessionStorage until the tab closes. */
 function registeredUsers(): StoredUser[] {
   try {
     return JSON.parse(window.sessionStorage.getItem(USERS_KEY) ?? "[]") as StoredUser[];
@@ -99,7 +99,7 @@ function issueTokens(user: User): AuthResponse {
   };
 }
 
-/** Authorization başlığındaki sahte belirteci çözer; süresi dolmuşsa null. */
+/** Decodes the mock token in the Authorization header; null if it has expired. */
 function userFromHeader(header: string | null): User | null {
   const match = /^Bearer mock\.(.+)\.(\d+)$/.exec(header ?? "");
   if (!match || Number(match[2]) < Date.now()) return null;
@@ -107,7 +107,7 @@ function userFromHeader(header: string | null): User | null {
   return user ? publicUser(user) : null;
 }
 
-/* ---- Uç noktalar ---- */
+/* ---- Endpoints ---- */
 
 const login: Handler = ({ body }) => {
   const email = String(body.email ?? "").trim().toLowerCase();
@@ -140,7 +140,7 @@ const register: Handler = ({ body }) => {
   try {
     window.sessionStorage.setItem(USERS_KEY, JSON.stringify([...registeredUsers(), user]));
   } catch {
-    // depolama kapalı: kullanıcı yalnızca bu yanıt için geçerli olur
+    // storage unavailable: the user is only valid for this response
   }
   return json(issueTokens(publicUser(user)));
 };
@@ -226,7 +226,7 @@ function abortError(): DOMException {
   return new DOMException("İstek iptal edildi", "AbortError");
 }
 
-/** `fetch` ile aynı imza ve davranış: yanıtı döndürür, iptalde AbortError ile reddeder. */
+/** Same signature and behavior as `fetch`: returns the response, rejects with AbortError on abort. */
 export async function mockFetch(input: string, init: RequestInit = {}): Promise<Response> {
   const signal = init.signal;
   if (signal?.aborted) throw abortError();

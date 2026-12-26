@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Giriş" };
 
 export default function LoginPage() {
   return (
-    // useSearchParams (?next=) kullanan istemci bileşeni Suspense sınırı ister.
+    // A client component using useSearchParams (?next=) needs a Suspense boundary.
     <Suspense>
       <LoginForm />
     </Suspense>

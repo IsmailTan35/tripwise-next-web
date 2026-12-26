@@ -1,6 +1,6 @@
 import type { SVGProps } from "react";
 
-/** 24x24 çizgi simgeler. Yeni simge için buraya bir satır ekleyin. */
+/** 24x24 line icons. To add an icon, add an entry here. */
 const PATHS = {
   bus: "M5 4h14a1 1 0 0 1 1 1v11H4V5a1 1 0 0 1 1-1zM4 10h16M7 16v2.5M17 16v2.5M7.5 13h.01M16.5 13h.01",
   ticket: "M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4V7zM14 7v2m0 2v2m0 2v2",

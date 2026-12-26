@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Asistan" };
 
 export default function AssistantPage() {
   return (
-    // Konuşma kimliği URL'de yaşar (?c=); useSearchParams kullanan bileşen Suspense sınırı ister.
+    // The conversation id lives in the URL (?c=); a component using useSearchParams needs a Suspense boundary.
     <Suspense fallback={null}>
       <AssistantChat />
     </Suspense>

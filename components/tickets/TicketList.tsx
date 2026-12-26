@@ -40,7 +40,7 @@ function parseFilter(value: string | null): Filter {
 function ReservationCard({ reservation }: { reservation: Reservation }) {
   const holding = isHolding(reservation.status);
   const secondsLeft = useSecondsUntil(holding ? reservation.expiresAt : null);
-  // Süresi tarayıcıda dolmuş ama sunucuda henüz Expired'a çevrilmemiş tutma: devam ettirilemez.
+  // A hold that has expired in the browser but has not been set to Expired on the server yet: it cannot be resumed.
   const resumable = holding && secondsLeft !== 0;
   const seats = reservation.items.map((item) => item.seatNumber).join(", ");
 
@@ -88,8 +88,8 @@ function ReservationCard({ reservation }: { reservation: Reservation }) {
 }
 
 /**
- * Biletlerim: oturum sahibinin rezervasyonları (`GET /api/reservations`),
- * sayfalı ve duruma göre süzülebilir. Sayfa ve süzgeç URL'de yaşar.
+ * My tickets: the signed-in user's reservations (`GET /api/reservations`),
+ * paged and filterable by status. The page and the filter live in the URL.
  */
 export function TicketList() {
   const router = useRouter();

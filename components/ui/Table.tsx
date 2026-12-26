@@ -6,15 +6,15 @@ export type Column<T> = {
   header: ReactNode;
   cell: (row: T) => ReactNode;
   align?: "left" | "right";
-  /** Dar ekranda gizlenecek ikincil sütunlar için. */
+  /** For secondary columns to hide on narrow screens. */
   hideOnMobile?: boolean;
   className?: string;
 };
 
 /**
- * Sütun tanımıyla çalışan tablo. Dar ekranda yatay kayar; `hideOnMobile`
- * sütunları gizlenir. Boş ve yükleniyor durumlarını çağıran taraf
- * EmptyState / Skeleton ile gösterir.
+ * Table driven by column definitions. It scrolls horizontally on narrow screens;
+ * `hideOnMobile` columns are hidden. The caller shows the empty and loading
+ * states with EmptyState / Skeleton.
  */
 export function Table<T>({
   columns,
@@ -26,7 +26,7 @@ export function Table<T>({
   columns: ReadonlyArray<Column<T>>;
   rows: ReadonlyArray<T>;
   rowKey: (row: T) => string;
-  /** Ekran okuyucular için tablo başlığı. */
+  /** Table caption for screen readers. */
   caption: string;
   className?: string;
 }) {

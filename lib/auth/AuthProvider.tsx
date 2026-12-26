@@ -31,8 +31,8 @@ import {
 } from "@/lib/api/tokens";
 
 /**
- * "loading": sayfa yeni açıldı, saklı yenileme belirteciyle oturum geri
- * yükleniyor. Rota koruması bu sırada yönlendirme yapmaz, iskelet gösterir.
+ * "loading": the page has just opened and the session is being restored with the
+ * stored refresh token. Meanwhile the route guard does not redirect, it shows a skeleton.
  */
 export type AuthStatus = "loading" | "authenticated" | "anonymous";
 
@@ -40,14 +40,14 @@ type AuthContextValue = {
   status: AuthStatus;
   user: User | null;
   /**
-   * Kullanıcı bu sayfa yüklemesinde kendi isteğiyle çıkış yaptı. Rota koruması
-   * bu durumda giriş sayfasına değil ana sayfaya yönlendirir.
+   * The user signed out on their own during this page load. In that case the route
+   * guard redirects to the home page, not to the login page.
    */
   signedOut: boolean;
   login: (body: LoginRequest) => Promise<User>;
   register: (body: RegisterRequest) => Promise<User>;
   logout: () => Promise<void>;
-  /** Kullanıcı verilen rollerden en az birine sahip mi. */
+  /** Whether the user has at least one of the given roles. */
   hasRole: (...roles: Role[]) => boolean;
 };
 
@@ -57,25 +57,25 @@ type State = { status: AuthStatus; user: User | null; signedOut: boolean };
 
 const ANONYMOUS: State = { status: "anonymous", user: null, signedOut: false };
 
-/** Oturum durumunu tutar; kabukta bir kez sarılır, bileşenler `useAuth()` çağırır. */
+/** Holds the session state; wrapped once in the shell, components call `useAuth()`. */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ status: "loading", user: null, signedOut: false });
 
-  // Sayfa açılışı: saklı belirteçlerle oturumu geri yükle.
+  // Page load: restore the session from the stored tokens.
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       let user: User | null = null;
       if (hasFreshAccessToken()) {
-        // Sayfa yenilendi, erişim belirteci hâlâ geçerli: yenileme belirtecini
-        // harcamadan kullanıcıyı sor (401 gelirse istemci kendisi yeniler).
+        // The page was reloaded and the access token is still valid: fetch the user without
+        // spending the refresh token (on a 401 the client refreshes by itself).
         try {
           user = await getMe();
         } catch {
-          // API'ye ulaşılamadı ya da oturum reddedildi: anonim devam et.
+          // The API was unreachable or the session was rejected: continue as anonymous.
         }
       } else if (getRefreshToken()) {
-        // Yeni sekme ya da süresi dolmuş belirteç: yenileme yanıtı kullanıcıyı da taşır.
+        // New tab or expired token: the refresh response carries the user as well.
         user = (await refreshSession())?.user ?? null;
       }
       if (!cancelled) setState(user ? { status: "authenticated", user, signedOut: false } : ANONYMOUS);
@@ -85,8 +85,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Yenileme başarısız olursa (istemci katmanı haber verir) ya da başka bir
-  // sekmede çıkış yapılırsa bu sekme de anonim duruma geçer.
+  // If the refresh fails (the client layer reports it) or the user signs out in
+  // another tab, this tab becomes anonymous too.
   useEffect(() => {
     const drop = () => setState(ANONYMOUS);
     const offLost = onSessionLost(drop);
@@ -121,7 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       if (refreshToken) await logoutRequest(refreshToken);
     } catch {
-      // Sunucuya ulaşılamasa da bu tarayıcıdaki oturum kapatılır.
+      // Even if the server is unreachable, the session in this browser is closed.
     } finally {
       clearTokens();
       setState({ ...ANONYMOUS, signedOut: true });

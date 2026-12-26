@@ -1,7 +1,7 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-/** Düz yüzey kartı. */
+/** Plain surface card. */
 export function Card({
   padded = true,
   className,
@@ -20,9 +20,9 @@ export function Card({
 }
 
 /**
- * Bilet koçanı görünümlü kart: gövde + kesik çizgiyle ayrılan koçan.
- * `orientation="split"` (varsayılan): geniş ekranda koçan sağda, dar ekranda
- * altta. `"stacked"`: koçan her zaman altta. Stil: app/globals.css, .ticket-*.
+ * Card styled like a ticket stub: body + a stub separated by a dashed line.
+ * `orientation="split"` (default): stub on the right on wide screens, at the
+ * bottom on narrow ones. `"stacked"`: stub always at the bottom. Styles: app/globals.css, .ticket-*.
  */
 export function TicketCard({
   stub,
@@ -31,7 +31,7 @@ export function TicketCard({
   stubClassName,
   children,
 }: {
-  /** Koçan içeriği (fiyat, eylem düğmesi ...). */
+  /** Stub content (price, action button ...). */
   stub: ReactNode;
   orientation?: "split" | "stacked";
   className?: string;

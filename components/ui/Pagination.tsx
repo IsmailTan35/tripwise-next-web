@@ -1,7 +1,7 @@
 import { cn } from "@/lib/cn";
 import { Icon } from "./Icon";
 
-/** 1 … 4 5 [6] 7 8 … 20 biçiminde sayfa numaraları. */
+/** Page numbers in the form 1 … 4 5 [6] 7 8 … 20. */
 function pageWindow(page: number, pageCount: number): Array<number | "gap"> {
   const pages = new Set<number>([1, pageCount, page - 1, page, page + 1]);
   const sorted = [...pages].filter((p) => p >= 1 && p <= pageCount).sort((a, b) => a - b);
@@ -17,8 +17,8 @@ const ITEM =
   "inline-flex h-9 min-w-9 items-center justify-center rounded-md px-2 font-mono text-sm transition-colors";
 
 /**
- * Sayfalama. API'nin döndürdüğü `{ page, pageSize, totalCount }` değerleriyle
- * çalışır; tek sayfa varsa hiçbir şey çizmez.
+ * Pagination. Works with the `{ page, pageSize, totalCount }` values the API
+ * returns; renders nothing if there is only one page.
  */
 export function Pagination({
   page,

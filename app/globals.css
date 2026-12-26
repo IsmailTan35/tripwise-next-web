@@ -1,31 +1,31 @@
 @import "tailwindcss";
 
 /*
- * TripWise tasarım belirteçleri.
+ * TripWise design tokens.
  *
- * Görsel fikir: basılı otobüs bileti. Sıcak kâğıt zemin, mürekkep rengi yazı,
- * kiremit vurgu (eylem), petrol ikincil renk (güzergâh/bilgi); saat, fiyat,
- * koltuk ve PNR gibi "bilet verisi" eş aralıklı yazı tipiyle basılır; kartlar
- * bilet koçanı gibi çentikli ve kesik çizgilidir (.ticket-*).
+ * Visual idea: a printed bus ticket. Warm paper background, ink-colored text,
+ * brick-red accent (action), teal secondary color (route/info); "ticket data"
+ * such as time, price, seat and PNR is set in a monospaced typeface; cards are
+ * notched and dashed like a ticket stub (.ticket-*).
  *
- * Sayfalar ve bileşenler sabit renk kodu yazmaz; buradaki değişkenlerden
- * üretilen Tailwind sınıflarını kullanır (bg-surface, text-muted, border-line,
- * text-accent, bg-route/10 ...). Tema <html data-theme="light|dark"> ile
- * seçilir; özniteliği app/layout.tsx içindeki satır içi betik ilk boyamadan
- * önce yazar (bkz. lib/theme.ts).
+ * Pages and components do not hardcode color values; they use the Tailwind
+ * classes generated from the variables here (bg-surface, text-muted, border-line,
+ * text-accent, bg-route/10 ...). The theme is selected with
+ * <html data-theme="light|dark">; the inline script in app/layout.tsx writes the
+ * attribute before first paint (see lib/theme.ts).
  */
 :root {
   color-scheme: light;
-  --bg: #f4f0e6; /* kâğıt */
-  --surface: #fffdf8; /* kart, bilet gövdesi */
-  --raised: #ebe5d6; /* üzerine gelme, pasif dolgu */
+  --bg: #f4f0e6; /* paper */
+  --surface: #fffdf8; /* card, ticket body */
+  --raised: #ebe5d6; /* hover, inactive fill */
   --line: #d8cfbc;
-  --fg: #1c2230; /* mürekkep */
+  --fg: #1c2230; /* ink */
   --muted: #5f6470;
-  --accent: #c2401d; /* kiremit: birincil eylem */
+  --accent: #c2401d; /* brick red: primary action */
   --accent-fg: #ffffff;
   --accent-soft: #f8e2d8;
-  --route: #0d5c66; /* petrol: güzergâh, bilgi, seçili durum */
+  --route: #0d5c66; /* teal: route, info, selected state */
   --route-fg: #ffffff;
   --route-soft: #d9ecee;
   --ok: #1d7646;
@@ -67,7 +67,7 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
-  /* Renkler */
+  /* Colors */
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-raised: var(--raised);
@@ -90,17 +90,17 @@
   --shadow-pop: var(--shadow);
   --shadow-card: var(--shadow-card);
 
-  /* Yazı tipleri: gövde, başlık (display) ve bilet verisi (mono) */
+  /* Typefaces: body, heading (display) and ticket data (mono) */
   --font-sans: var(--font-body), system-ui, "Segoe UI", sans-serif;
   --font-display: var(--font-heading), var(--font-body), system-ui, sans-serif;
   --font-mono: var(--font-data), ui-monospace, Consolas, monospace;
 }
 
 @theme {
-  /* Boşluk birimi: p-1 = 0.25rem, p-4 = 1rem ... */
+  /* Spacing unit: p-1 = 0.25rem, p-4 = 1rem ... */
   --spacing: 0.25rem;
 
-  /* Yazı ölçeği */
+  /* Type scale */
   --text-xs: 0.75rem;
   --text-xs--line-height: 1rem;
   --text-sm: 0.875rem;
@@ -116,7 +116,7 @@
   --text-3xl: 2.375rem;
   --text-3xl--line-height: 2.625rem;
 
-  /* Köşe yuvarlama */
+  /* Corner radius */
   --radius-sm: 0.25rem;
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;
@@ -155,7 +155,7 @@ label:has(input[type="checkbox"], input[type="radio"]) {
   cursor: pointer;
 }
 
-/* Klavye odağı: tüm etkileşimli öğelerde aynı halka. */
+/* Keyboard focus: the same ring on every interactive element. */
 :focus-visible {
   outline: 2px solid var(--route);
   outline-offset: 2px;
@@ -165,7 +165,7 @@ dialog::backdrop {
   background: var(--overlay);
 }
 
-/* Yerel tarih seçicinin takvim simgesi temaya uysun. */
+/* Make the native date picker's calendar icon follow the theme. */
 input[type="date"]::-webkit-calendar-picker-indicator {
   opacity: 0.6;
   cursor: pointer;
@@ -175,10 +175,10 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 /*
- * Bilet koçanı: .ticket iki parçadan oluşur (gövde + koçan). Aralarındaki
- * kesik çizginin iki ucunda zeminle aynı renkte yarım daire çentik vardır.
- * Koçan altta durur (yatay çizgi); .ticket-split ile sm ve üstünde sağa geçer
- * (dikey çizgi).
+ * Ticket stub: .ticket has two parts (body + stub). Each end of the dashed
+ * line between them has a half-circle notch in the background color.
+ * The stub sits at the bottom (horizontal line); with .ticket-split it moves to
+ * the right at sm and above (vertical line).
  */
 .ticket {
   position: relative;
@@ -208,7 +208,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   border: 1px solid var(--line);
   top: -9px;
 }
-/* Çentiğin kart dışında kalan yarısını gizlemek için dış yarı kırpılır. */
+/* The outer half is clipped to hide the part of the notch that falls outside the card. */
 .ticket-stub::before {
   left: -9px;
   clip-path: inset(0 0 0 50%);
@@ -241,7 +241,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   }
 }
 
-/* Yükleniyor iskeleti */
+/* Loading skeleton */
 .skeleton {
   border-radius: var(--radius-md);
   background: linear-gradient(90deg, var(--raised) 25%, var(--line) 50%, var(--raised) 75%);

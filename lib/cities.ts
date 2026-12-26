@@ -1,7 +1,7 @@
 /**
- * TripWise örnek veri evrenindeki şehirler (ROADMAP bölüm 5). Yalnızca sahte
- * veri katmanı (lib/api/mock) kullanır; arayüz şehirleri `listCities()` ile
- * API'nin durak listesinden alır.
+ * Cities of the TripWise sample data universe. Used only by
+ * the mock data layer (lib/api/mock); the UI gets cities from the API's
+ * station list via `listCities()`.
  */
 export const CITIES = [
   "İstanbul",

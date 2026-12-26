@@ -6,22 +6,22 @@ import { isAbortError } from "@/lib/api";
 export type ApiQuery<T> = {
   data: T | undefined;
   error: unknown;
-  /** İstek sürüyor: ilk yükleme, anahtar değişimi ya da `reload`. */
+  /** Request in flight: first load, key change or `reload`. */
   loading: boolean;
-  /** Aynı anahtarla yeniden ister ("Yeniden dene" düğmesi için). */
+  /** Requests again with the same key (for the "Yeniden dene" button). */
   reload: () => void;
 };
 
 type State<T> = { key: string | null; epoch: number; data?: T; error?: unknown };
 
 /**
- * Bir GET isteğini bileşene bağlar: anahtar değişince yeniden ister, önceki
- * isteği iptal eder, yükleniyor/hata/veri durumlarını döndürür.
+ * Binds a GET request to a component: re-requests when the key changes, aborts
+ * the previous request, returns the loading/error/data states.
  *
  *   const trips = useApiQuery(`trips:${qs}`, (signal) => searchTrips(query, signal));
  *
- * `key` null ise istek atılmaz (ör. zorunlu parametre eksikken). Önbellek
- * yoktur; bu ölçekte bilinçli olarak eklenmedi (SWR/React Query bağımlılığı yok).
+ * When `key` is null no request is made (e.g. while a required parameter is missing).
+ * There is no cache; it was left out on purpose at this scale (no SWR/React Query dependency).
  */
 export function useApiQuery<T>(
   key: string | null,
@@ -30,7 +30,7 @@ export function useApiQuery<T>(
   const [state, setState] = useState<State<T>>({ key: null, epoch: 0 });
   const [epoch, setEpoch] = useState(0);
 
-  // Fetcher her render'da yeni bir işlev olabilir; etkiyi yalnızca anahtar tetiklesin.
+  // The fetcher may be a new function on every render; only the key should trigger the effect.
   const fetcherRef = useRef(fetcher);
   useEffect(() => {
     fetcherRef.current = fetcher;
@@ -52,9 +52,9 @@ export function useApiQuery<T>(
 
   const reload = useCallback(() => setEpoch((n) => n + 1), []);
 
-  // Durum güncel anahtara ve denemeye aitse geçerlidir; değilse yükleniyor sayılır.
-  // `reload` sırasında (aynı anahtar, yeni deneme) eski veri görünür kalır ki
-  // ekran iskelete dönüp titremesin; anahtar değişince eski veri gösterilmez.
+  // The state is valid if it belongs to the current key and attempt; otherwise it counts as loading.
+  // During `reload` (same key, new attempt) the old data stays visible so the
+  // screen does not flicker back to the skeleton; on a key change the old data is not shown.
   const sameKey = key !== null && state.key === key;
   const current = sameKey && state.epoch === epoch;
   return {

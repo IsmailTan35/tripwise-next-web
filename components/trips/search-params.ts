@@ -3,13 +3,13 @@ import { TIME_WINDOWS } from "@/lib/api";
 import { isIsoDay } from "@/lib/format";
 
 /**
- * Sefer aramasının URL ile eşlemesi. Arama ve süzgeç durumu yalnızca URL'de
- * yaşar: sayfa yenilenebilir, bağlantı paylaşılabilir, geri tuşu çalışır.
+ * Mapping between a trip search and the URL. The search and filter state lives only
+ * in the URL: the page can be reloaded, the link can be shared, the back button works.
  */
 
 /**
- * Seed'de en yoğun hat günde 5 sefer taşır; 4'lük sayfa, sayfalamanın gerçek
- * veriyle de görünmesini sağlar.
+ * The busiest line in the seed has 5 trips a day; a page size of 4 makes the
+ * pagination show up with real data too.
  */
 export const PAGE_SIZE = 4;
 
@@ -23,7 +23,7 @@ export type TripSearchState = {
   page: number;
 };
 
-/** URL'den arama durumunu okur; zorunlu alanlar eksik ya da bozuksa null. */
+/** Reads the search state from the URL; null if required fields are missing or malformed. */
 export function parseTripSearch(params: URLSearchParams): TripSearchState | null {
   const origin = params.get("origin")?.trim();
   const destination = params.get("destination")?.trim();
@@ -44,7 +44,7 @@ export function parseTripSearch(params: URLSearchParams): TripSearchState | null
   };
 }
 
-/** Arama durumundan sonuç sayfası adresi üretir; boş süzgeçler yazılmaz. */
+/** Builds the results page URL from the search state; empty filters are left out. */
 export function tripsHref(state: Omit<TripSearchState, "page"> & { page?: number }): string {
   const params = new URLSearchParams({
     origin: state.origin,

@@ -7,25 +7,25 @@ import { useAuth } from "@/lib/auth";
 import { useApiQuery } from "@/lib/hooks/useApiQuery";
 
 export type CompanyScope = {
-  /** Admin tüm firmaları görür ve süzebilir; firma yöneticisi kendi firmasına sabittir. */
+  /** Admin sees all companies and can filter; a company admin is pinned to their own company. */
   isAdmin: boolean;
-  /** Admin'in seçtiği firma; boşsa tüm firmalar. Firma yöneticisinde her zaman undefined (kapsamı API uygular). */
+  /** The company Admin selected; all companies if empty. Always undefined for a company admin (the API enforces the scope). */
   companyId: string | undefined;
   setCompanyId: (id: string | undefined) => void;
   companies: AdminCompany[] | undefined;
-  /** Başlıkta gösterilecek kapsam adı. */
+  /** Scope name to show in the heading. */
   label: string;
 };
 
 /**
- * Yönetim ekranlarının firma kapsamı. Firma yöneticisinin kapsamını API
- * belirteçteki firma kimliğinden uygular; arayüz yalnızca Admin'e firma süzgeci sunar.
+ * Company scope of the admin screens. The API enforces a company admin's scope from
+ * the company id in the token; the UI offers a company filter to Admin only.
  */
 export function useCompanyScope(): CompanyScope {
   const { hasRole } = useAuth();
   const isAdmin = hasRole("Admin");
   const [companyId, setCompanyId] = useState<string | undefined>(undefined);
-  // Firma yöneticisi için liste yalnızca kendi firmasını döndürür; ad başlıkta kullanılır.
+  // For a company admin the list returns only their own company; the name is used in the heading.
   const companies = useApiQuery("admin-companies", (signal) =>
     listAdminCompanies({ pageSize: 100 }, signal),
   ).data?.items;
@@ -37,7 +37,7 @@ export function useCompanyScope(): CompanyScope {
   return { isAdmin, companyId: isAdmin ? companyId : undefined, setCompanyId, companies, label };
 }
 
-/** Yalnızca Admin'e görünen firma süzgeci. */
+/** Company filter visible to Admin only. */
 export function CompanySelect({ scope, className }: { scope: CompanyScope; className?: string }) {
   if (!scope.isAdmin) return null;
   return (

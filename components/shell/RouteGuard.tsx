@@ -17,13 +17,13 @@ function GuardSkeleton() {
 }
 
 /**
- * Rota koruması: geçerli yolun lib/nav.ts'teki erişim kuralına bakar.
- *  - giriş gerekiyorsa /login?next=<geldiği yol> adresine yönlendirir,
- *  - rol yetmiyorsa "yetkiniz yok" durumu gösterir (yönlendirmez; kullanıcı nedenini görsün),
- *  - giriş yapmış kullanıcıyı giriş/kayıt sayfalarından uzaklaştırır.
+ * Route guard: checks the access rule of the current path in lib/nav.ts.
+ *  - if sign-in is required, redirects to /login?next=<path it came from>,
+ *  - if the role is not sufficient, shows a "not authorized" state (no redirect; the user should see why),
+ *  - moves a signed-in user away from the login/register pages.
  *
- * Koruma istemci tarafındadır, çünkü belirteçler tarayıcıda durur (bkz.
- * README). Bu yalnızca arayüz kolaylığıdır; asıl yetki denetimi API'dedir.
+ * The guard is client-side because the tokens live in the browser (see the
+ * README). It is only a UI convenience; the real authorization check is in the API.
  */
 export function RouteGuard({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -35,7 +35,7 @@ export function RouteGuard({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (decision === "login" && signedOut) {
-      // Korumalı sayfadayken çıkış yapıldı: giriş istemek yerine ana sayfaya dön.
+      // Signed out while on a protected page: go to the home page instead of asking to sign in.
       router.replace("/");
     } else if (decision === "login") {
       const next = `${window.location.pathname}${window.location.search}`;
@@ -46,7 +46,7 @@ export function RouteGuard({ children }: { children: ReactNode }) {
     }
   }, [decision, signedOut, router]);
 
-  // Herkese açık sayfalar oturum geri yüklenirken de hemen çizilir.
+  // Public pages render right away, even while the session is being restored.
   if (!route || route.access === "public") return children;
   if (decision === "allow") return children;
 
@@ -68,6 +68,6 @@ export function RouteGuard({ children }: { children: ReactNode }) {
     );
   }
 
-  // Oturum geri yükleniyor ya da yönlendirme sürüyor.
+  // The session is being restored or a redirect is in progress.
   return <GuardSkeleton />;
 }

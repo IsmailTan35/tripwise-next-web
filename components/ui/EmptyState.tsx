@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { Icon, type IconName } from "./Icon";
 
-/** Boş durum: gösterilecek veri yokken ya da sayfa henüz hazır değilken. */
+/** Empty state: when there is no data to show or the page is not ready yet. */
 export function EmptyState({
   icon = "info",
   title,

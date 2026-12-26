@@ -1,26 +1,26 @@
 /**
- * API hatalarının arayüzdeki tek tipi. Sunucu hataları RFC 9457
- * `ProblemDetails` biçiminde gelir; ağ hataları (API kapalı, CORS, zaman
- * aşımı) da aynı sınıfa çevrilir ki sayfalar tek bir `catch` yazsın.
+ * The single type for API errors in the UI. Server errors arrive in the RFC 9457
+ * `ProblemDetails` format; network errors (API down, CORS, timeout) are
+ * converted to the same class so pages write a single `catch`.
  */
 
 import type { Dto } from "./types";
 
 /**
- * API'nin hata gövdesi, şemadan (`ValidationProblemDetails`: ProblemDetails +
- * alan hataları). `code` makinece okunur hata kodudur ("trip.not_found");
- * `traceId` destek kaydına eklenecek iz kimliğidir.
+ * The API's error body, from the schema (`ValidationProblemDetails`: ProblemDetails +
+ * field errors). `code` is the machine-readable error code ("trip.not_found");
+ * `traceId` is the trace id to attach to a support ticket.
  */
 export type ProblemDetails = Dto<"ValidationProblemDetails">;
 
 export type ApiErrorKind =
-  | "network" // API'ye hiç ulaşılamadı
-  | "unauthorized" // 401: oturum yok ya da yenilenemedi
-  | "forbidden" // 403: rol yetmiyor
+  | "network" // the API could not be reached at all
+  | "unauthorized" // 401: no session or it could not be refreshed
+  | "forbidden" // 403: the role is not sufficient
   | "notFound" // 404
-  | "conflict" // 409: ör. koltuk başkası tarafından alındı
+  | "conflict" // 409: e.g. the seat was taken by someone else
   | "validation" // 400/422 + errors
-  | "rateLimited" // 429: çok sık istek (giriş/kayıt denemeleri sınırlıdır)
+  | "rateLimited" // 429: too many requests (login/register attempts are limited)
   | "server" // 5xx
   | "unknown";
 
@@ -48,19 +48,19 @@ const DEFAULT_MESSAGES: Partial<Record<ApiErrorKind, string>> = {
 };
 
 export class ApiError extends Error {
-  /** HTTP durum kodu; 0 = ağ hatası. */
+  /** HTTP status code; 0 = network error. */
   readonly status: number;
   readonly kind: ApiErrorKind;
   readonly problem: ProblemDetails | null;
-  /** Alan adı (camelCase) -> o alanın hata mesajları (tek metin). Formlar doğrudan kullanır. */
+  /** Field name (camelCase) -> that field's error messages (one string). Forms use it directly. */
   readonly fieldErrors: Record<string, string>;
 
   constructor(status: number, problem: ProblemDetails | null, fallbackMessage?: string) {
     const fieldErrors = flattenFieldErrors(problem?.errors);
     const kind = kindFromStatus(status, Object.keys(fieldErrors).length > 0);
-    // `detail` API'nin kullanıcıya yazdığı Türkçe açıklamadır. `title` ise
-    // çerçevenin İngilizce durum adı olabilir ("Not Found", "Unauthorized");
-    // bu yüzden türe göre Türkçe varsayılan ondan önce gelir.
+    // `detail` is the Turkish explanation the API writes for the user. `title`, however,
+    // may be the framework's English status name ("Not Found", "Unauthorized");
+    // that is why the per-kind Turkish default comes before it.
     super(
       problem?.detail ||
         fallbackMessage ||
@@ -80,27 +80,27 @@ export class ApiError extends Error {
   }
 }
 
-/** { "Email": ["a", "b"] } -> { email: "a b" }. .NET alan adları PascalCase gelebilir. */
+/** { "Email": ["a", "b"] } -> { email: "a b" }. .NET field names may arrive in PascalCase. */
 function flattenFieldErrors(errors: ProblemDetails["errors"]): Record<string, string> {
   const out: Record<string, string> = {};
   if (!errors || typeof errors !== "object") return out;
   for (const [key, messages] of Object.entries(errors)) {
     const text = (Array.isArray(messages) ? messages : [messages]).filter(Boolean).join(" ");
     if (!text) continue;
-    // "Passengers[0].FullName" gibi yollarda yalnızca ilk harf küçültülür.
+    // For paths like "Passengers[0].FullName" only the first letter is lowercased.
     out[key.charAt(0).toLowerCase() + key.slice(1)] = text;
   }
   return out;
 }
 
-/** Başarısız bir yanıtı ApiError'a çevirir; gövde ProblemDetails değilse genel mesaj kalır. */
+/** Converts an unsuccessful response to an ApiError; if the body is not ProblemDetails the generic message stays. */
 export async function errorFromResponse(res: Response): Promise<ApiError> {
   let problem: ProblemDetails | null = null;
   try {
     const body: unknown = await res.json();
     if (body && typeof body === "object") problem = body as ProblemDetails;
   } catch {
-    // gövde yok ya da JSON değil
+    // no body or not JSON
   }
   return new ApiError(res.status, problem);
 }
@@ -118,13 +118,13 @@ export function errorMessage(err: unknown): string {
 }
 
 /**
- * Bir hatayı forma dağıtır: formun tanıdığı alanların hataları `fields` içinde
- * (alan altına yazılır), gerisi `message` içinde (formun genel uyarısı).
+ * Distributes an error over a form: errors of the fields the form knows go into `fields`
+ * (shown under the field), the rest into `message` (the form's general notice).
  *
- *  - Doğrulama hatası ve tüm alanlar formda varsa: genel uyarı sunucunun kısa
- *    özetidir ("Bir ya da daha fazla alan geçersiz.").
- *  - Formda karşılığı olmayan alan hataları kaybolmaz; genel uyarıya eklenir.
- *  - Diğer hatalarda (401, 409, 429, ağ...) yalnızca genel uyarı dolar.
+ *  - Validation error with every field present in the form: the general notice is the
+ *    server's short summary ("Bir ya da daha fazla alan geçersiz.").
+ *  - Field errors with no counterpart in the form are not lost; they are appended to the general notice.
+ *  - For other errors (401, 409, 429, network...) only the general notice is filled.
  */
 export function toFormErrors<K extends string>(
   err: unknown,

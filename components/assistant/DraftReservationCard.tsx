@@ -8,21 +8,21 @@ import { useSecondsUntil } from "@/lib/hooks/useNow";
 import { formatCountdown } from "@/components/booking/reservation-ui";
 
 /**
- * Asistanın hazırladığı taslak rezervasyonun ONAY KARTI.
+ * The CONFIRMATION CARD of a draft reservation prepared by the assistant.
  *
- * Kart yalnızca yapılandırılmış veriden (`AssistantDraft`, bkz.
- * lib/api/assistant.ts) çizilir; asistanın cevap metni ayrıştırılmaz ve
- * metinden hiçbir eylem tetiklenmez. Model rezervasyonu kesinleştiremez ve
- * ödeme alamaz (guardrail): "Onayla" kullanıcıyı normal rezervasyon akışına
- * (`/checkout/{draftId}`: yolcu bilgisi -> ödeme) götürür; onay isteği ve
- * ödeme orada, kullanıcının kendi tıklamalarıyla gider.
+ * The card is rendered only from structured data (`AssistantDraft`, see
+ * lib/api/assistant.ts); the assistant's answer text is not parsed and
+ * no action is triggered from the text. The model cannot finalize a reservation or
+ * take a payment (guardrail): "Onayla" takes the user to the normal reservation flow
+ * (`/checkout/{draftId}`: passenger details -> payment); the confirmation request and
+ * the payment are sent there, by the user's own clicks.
  *
- * Kart oluşturulduğu andaki durumu taşır; konuşma geçmişinden gelen kartın
- * taslağı çoktan onaylanmış, ödenmiş, iptal edilmiş ya da süresi dolmuş
- * olabilir. Bu yüzden kart rezervasyonun GÜNCEL durumunu okur ve "Onayla"
- * düğmesini yalnızca taslak hâlâ onay bekliyorsa gösterir. Durum okunamazsa
- * kartın kendi `expiresAt` değeriyle yetinilir; onay sayfası da adımı
- * rezervasyonun durumundan türettiği için ikinci kez onay gönderilemez.
+ * The card carries the state from when it was created; the draft of a card from
+ * the conversation history may long since have been confirmed, paid, cancelled or
+ * expired. So the card reads the CURRENT state of the reservation and shows the
+ * "Onayla" button only if the draft is still awaiting confirmation. If the state
+ * cannot be read, the card's own `expiresAt` value has to do; the checkout page also
+ * derives the step from the reservation's state, so a confirmation cannot be sent twice.
  */
 export function DraftReservationCard({ draft }: { draft: AssistantDraft }) {
   const { trip } = draft;

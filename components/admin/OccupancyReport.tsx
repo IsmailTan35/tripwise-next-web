@@ -17,7 +17,7 @@ import { useApiQuery } from "@/lib/hooks/useApiQuery";
 import { useToday } from "@/lib/hooks/useToday";
 import { CompanySelect, useCompanyScope } from "./CompanyScope";
 
-/** Varsayılan aralık: bugünden başlayarak iki hafta. */
+/** Default range: two weeks starting today. */
 const DEFAULT_RANGE_DAYS = 13;
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
@@ -31,11 +31,11 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 }
 
 /**
- * Güzergâh başına doluluk çubukları (yatay, tek seri). Kütüphane kullanılmaz:
- * çubuk, genişliği orana eşit bir `div`'dir. Tek seri olduğu için tek renk
- * (güzergâh rengi) yeter ve lejant gerekmez; değer her çubuğun yanında metin
- * olarak yazılır, yani bilgi renge bağlı değildir. Aynı veri altta tablo
- * olarak da durur (ekran okuyucu ve kesin sayılar için).
+ * Occupancy bars per route (horizontal, single series). No library is used:
+ * a bar is a `div` whose width equals the ratio. With a single series one color
+ * (the route color) is enough and no legend is needed; the value is written as
+ * text next to each bar, so the information does not depend on color. The same
+ * data is also shown as a table below (for screen readers and exact numbers).
  */
 function OccupancyBars({ rows, showCompany }: { rows: RouteOccupancyRow[]; showCompany: boolean }) {
   return (
@@ -52,7 +52,7 @@ function OccupancyBars({ rows, showCompany }: { rows: RouteOccupancyRow[]; showC
               title={`${row.routeName}: ${row.soldSeats}/${row.totalSeats} koltuk, ${row.tripCount} sefer, ${formatMoney(row.revenue)}`}
               className="grid grid-cols-[1fr_3.5rem] items-center gap-x-3 gap-y-1 text-sm sm:grid-cols-[11rem_1fr_3.5rem]"
             >
-              {/* Dar ekranda ad çubuğun üstüne geçer ki çubuğa yer kalsın. */}
+              {/* On narrow screens the name moves above the bar to leave room for the bar. */}
               <span className="col-span-2 min-w-0 sm:col-span-1">
                 <span className="block truncate font-semibold">{row.routeName}</span>
                 <span className="block truncate font-mono text-xs text-muted">
@@ -60,7 +60,7 @@ function OccupancyBars({ rows, showCompany }: { rows: RouteOccupancyRow[]; showC
                   {showCompany && ` · ${row.companyName}`}
                 </span>
               </span>
-              {/* Ölçek 0-100 sabittir; çubuk sıfırdan başlar ve veri ucunda yuvarlanır. */}
+              {/* The scale is fixed at 0-100; the bar starts at zero and is rounded at the data end. */}
               <span className="relative block h-4 rounded-sm bg-raised" aria-hidden="true">
                 <span
                   className="absolute inset-y-0 left-0 rounded-r-sm bg-route"
@@ -91,9 +91,9 @@ function OccupancyBars({ rows, showCompany }: { rows: RouteOccupancyRow[]; showC
 }
 
 /**
- * Doluluk raporu: `GET /api/reports/route-occupancy?from=&to=&companyId=`.
- * Seçilen tarih aralığında kalkan seferlerin güzergâh bazında satılan koltuk
- * oranı ve geliri. Firma yöneticisi yalnızca kendi firmasını görür.
+ * Occupancy report: `GET /api/reports/route-occupancy?from=&to=&companyId=`.
+ * Sold seat ratio and revenue per route for the trips departing in the selected
+ * date range. A company admin sees only their own company.
  */
 export function OccupancyReport() {
   const scope = useCompanyScope();
@@ -116,7 +116,7 @@ export function OccupancyReport() {
     (signal) => getRouteOccupancy({ from, to, companyId: scope.companyId }, signal),
   );
 
-  // En dolu güzergâh üstte; eşitlikte ada göre.
+  // Fullest route on top; ties by name.
   const rows = report.data
     ? [...report.data].sort(
         (a, b) => b.occupancyRate - a.occupancyRate || a.routeName.localeCompare(b.routeName, "tr"),

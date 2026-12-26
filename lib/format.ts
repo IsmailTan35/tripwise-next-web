@@ -1,6 +1,6 @@
 /**
- * Gösterim biçimleri. API zamanları UTC saklar; arayüz her zaman
- * Europe/Istanbul gösterir (kullanıcının tarayıcı saat diliminden bağımsız).
+ * Display formats. The API stores times in UTC; the UI always shows
+ * Europe/Istanbul (regardless of the user's browser time zone).
  */
 
 export const TIME_ZONE = "Europe/Istanbul";
@@ -54,7 +54,7 @@ export function formatShortDay(iso: string): string {
   return shortDayFormat.format(new Date(iso));
 }
 
-/** "480 ₺" / "₺480,50" (yerel ayara göre) */
+/** "480 ₺" / "₺480,50" (depending on the locale) */
 export function formatMoney(amount: number): string {
   return moneyFormat.format(amount);
 }
@@ -67,17 +67,17 @@ export function formatDuration(minutes: number): string {
   return m === 0 ? `${h} sa` : `${h} sa ${m} dk`;
 }
 
-/** Bir anın İstanbul takvimindeki günü: "2026-12-27". */
+/** The day of an instant on the Istanbul calendar: "2026-12-27". */
 export function toIsoDay(date: Date): string {
   return isoDayFormat.format(date);
 }
 
-/** İstanbul'da bugünün tarihi: "2026-12-26". */
+/** Today's date in Istanbul: "2026-12-26". */
 export function todayIsoDay(): string {
   return toIsoDay(new Date());
 }
 
-/** "2026-12-26" + 1 -> "2026-12-27". Saat dilimi hesabına girmeden takvim günü kaydırır. */
+/** "2026-12-26" + 1 -> "2026-12-27". Shifts the calendar day without any time zone math. */
 export function addDays(isoDay: string, days: number): string {
   const [y, m, d] = isoDay.split("-").map(Number);
   const date = new Date(Date.UTC(y, m - 1, d + days));
@@ -86,7 +86,7 @@ export function addDays(isoDay: string, days: number): string {
 
 /** "2026-12-27" -> "27 Aralık Pazar" */
 export function formatIsoDay(isoDay: string): string {
-  // Öğlen 12:00 UTC, İstanbul'da da aynı takvim gününe düşer.
+  // Noon 12:00 UTC falls on the same calendar day in Istanbul too.
   return formatDay(`${isoDay}T12:00:00Z`);
 }
 
@@ -107,19 +107,19 @@ export function formatShortDateTime(iso: string): string {
 }
 
 /**
- * Türkiye 2016'dan beri yaz saati uygulamaz; Europe/Istanbul sabit UTC+3'tür.
- * `datetime-local` alanı saat dilimi taşımadığı için dönüşüm bu sabitle yapılır
- * (tarayıcının saat diliminden bağımsız).
+ * Turkey has not observed daylight saving time since 2016; Europe/Istanbul is a fixed UTC+3.
+ * A `datetime-local` field carries no time zone, so the conversion uses this constant
+ * (regardless of the browser's time zone).
  */
 const ISTANBUL_OFFSET = "+03:00";
 const ISTANBUL_OFFSET_MS = 3 * 60 * 60 * 1000;
 
-/** UTC ISO -> `datetime-local` değeri (İstanbul saati): "2026-12-27T21:30". */
+/** UTC ISO -> `datetime-local` value (Istanbul time): "2026-12-27T21:30". */
 export function toIstanbulInput(iso: string): string {
   return new Date(Date.parse(iso) + ISTANBUL_OFFSET_MS).toISOString().slice(0, 16);
 }
 
-/** `datetime-local` değeri (İstanbul saati) -> UTC ISO; değer bozuksa null. */
+/** `datetime-local` value (Istanbul time) -> UTC ISO; null if the value is malformed. */
 export function fromIstanbulInput(value: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
   const time = Date.parse(`${value}:00${ISTANBUL_OFFSET}`);

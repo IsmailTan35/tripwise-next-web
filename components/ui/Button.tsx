@@ -20,7 +20,7 @@ const SIZES: Record<ButtonSize, string> = {
   lg: "h-12 gap-2 px-5 text-base",
 };
 
-/** Düğme görünümünü başka öğelere (ör. bağlantı) uygulamak için. */
+/** For applying the button look to other elements (e.g. a link). */
 export function buttonClasses(
   variant: ButtonVariant = "secondary",
   size: ButtonSize = "md",
@@ -66,7 +66,7 @@ export function Button({
   );
 }
 
-/** Düğme görünümlü uygulama içi bağlantı. */
+/** An in-app link that looks like a button. */
 export function ButtonLink({
   variant,
   size,
@@ -83,7 +83,7 @@ export function ButtonLink({
   );
 }
 
-/** Yalnızca simge içeren düğme; `label` ekran okuyucu ve ipucu metnidir. */
+/** Icon-only button; `label` is the screen reader and tooltip text. */
 export function IconButton({
   icon,
   label,

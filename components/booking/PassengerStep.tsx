@@ -18,7 +18,7 @@ type PassengerValues = { firstName: string; lastName: string; gender: Gender };
 
 const NAME_MAX = 100;
 
-/** "Ayşe Nur Yılmaz" -> ["Ayşe Nur", "Yılmaz"]; tek kelimeyse soyad boş kalır. */
+/** "Ayşe Nur Yılmaz" -> ["Ayşe Nur", "Yılmaz"]; with a single word the last name stays empty. */
 function splitFullName(fullName: string): [firstName: string, lastName: string] {
   const parts = fullName.trim().split(/\s+/);
   if (parts.length < 2) return [parts[0] ?? "", ""];
@@ -32,10 +32,10 @@ function without(record: Record<string, string>, key: string): Record<string, st
 }
 
 /**
- * Yolcu bilgisi adımı: rezervasyondaki her koltuk için ad, soyad, cinsiyet.
- * İlk koltuk hesap sahibinin adıyla dolu gelir (iş kuralı: varsayılan yolcu
- * hesap sahibidir). Gönderince `POST /confirm` çağrılır ve rezervasyon
- * "ödeme bekliyor" durumuna geçer; tutma süresi UZAMAZ.
+ * Passenger details step: first name, last name and gender for each seat in the reservation.
+ * The first seat comes prefilled with the account holder's name (business rule: the
+ * default passenger is the account holder). On submit `POST /confirm` is called and the
+ * reservation moves to the "awaiting payment" state; the hold is NOT extended.
  */
 export function PassengerStep({
   reservation,
@@ -46,10 +46,10 @@ export function PassengerStep({
 }: {
   reservation: Reservation;
   user: User | null;
-  /** Süre dolduğunda form kilitlenir. */
+  /** The form locks when the hold expires. */
   disabled?: boolean;
   onConfirmed: (reservation: Reservation) => void;
-  /** Rezervasyon bu adım için artık uygun değil (409): üst bileşen yeniden yükler. */
+  /** The reservation is no longer eligible for this step (409): the parent component reloads it. */
   onStale: (message: string) => void;
 }) {
   const [passengers, setPassengers] = useState<PassengerValues[]>(() => {
@@ -62,7 +62,7 @@ export function PassengerStep({
   });
   const [contactEmail, setContactEmail] = useState(reservation.contactEmail ?? user?.email ?? "");
   const [contactPhone, setContactPhone] = useState(reservation.contactPhone ?? "");
-  // Anahtarlar API'nin alan yollarıyla aynıdır: "passengers[0].firstName", "contactEmail".
+  // The keys match the API's field paths: "passengers[0].firstName", "contactEmail".
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -98,8 +98,8 @@ export function PassengerStep({
 
     setSubmitting(true);
     try {
-      // Asistanın taslağı kendi onay uç noktasından geçer (yalnızca kullanıcı çağırabilir);
-      // web'den açılan taslak rezervasyon uç noktasından. Gövde ve sonuç aynıdır.
+      // An assistant draft goes through its own confirmation endpoint (only the user can call it);
+      // a draft created on the web goes through the reservation endpoint. Body and result are the same.
       const confirm =
         reservation.source === "Assistant" ? confirmAssistantDraft : confirmReservation;
       const confirmed = await confirm(reservation.id, {
@@ -115,7 +115,7 @@ export function PassengerStep({
       onConfirmed(confirmed);
     } catch (err) {
       if (err instanceof ApiError && (err.kind === "conflict" || err.kind === "notFound")) {
-        // Süre dolmuş ya da rezervasyon başka sekmede ilerlemiş: güncel durumu göster.
+        // The hold has expired or the reservation moved on in another tab: show the current state.
         onStale(err.message);
         return;
       }
@@ -124,7 +124,7 @@ export function PassengerStep({
         const known = Object.keys(err.fieldErrors).some(
           (key) => key.startsWith("passengers[") || key === "contactEmail" || key === "contactPhone",
         );
-        // Formda karşılığı olmayan alan hatası kaybolmasın.
+        // Do not lose a field error that has no counterpart in the form.
         setFormError(known ? null : Object.values(err.fieldErrors).join(" ") || err.message);
       } else {
         setFormError(errorMessage(err));

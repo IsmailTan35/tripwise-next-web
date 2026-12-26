@@ -23,7 +23,7 @@ function Brand({ onClick }: { onClick?: () => void }) {
   );
 }
 
-/** lib/nav.ts içindeki öğelerden kullanıcıya açık olanları listeler. */
+/** Lists the items from lib/nav.ts that are open to the user. */
 function NavLinks({
   orientation,
   onNavigate,
@@ -62,9 +62,9 @@ function NavLinks({
 }
 
 /**
- * Uygulama kabuğu: üst gezinme (dar ekranda açılır menü), oturum menüsü, tema
- * seçimi, API durumu şeridi, bildirimler ve rota koruması. app/layout.tsx
- * içinde bir kez kullanılır; sayfalar yalnızca kendi içeriklerini döndürür.
+ * Application shell: top navigation (a drawer menu on narrow screens), session menu,
+ * theme switch, API status banner, toasts and route guard. Used once in
+ * app/layout.tsx; pages return only their own content.
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);

@@ -1,11 +1,11 @@
 import { cn } from "@/lib/cn";
 
-/** Yükleniyor iskeleti: boyutu className ile verin (ör. "h-4 w-32"). */
+/** Loading skeleton: set the size with className (e.g. "h-4 w-32"). */
 export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden="true" className={cn("skeleton", className)} />;
 }
 
-/** Alt alta kart iskeletleri; liste sayfalarının yükleniyor durumu. */
+/** Stacked card skeletons; the loading state of list pages. */
 export function SkeletonList({ count = 3, label = "Yükleniyor" }: { count?: number; label?: string }) {
   return (
     <div role="status" aria-label={label} className="flex flex-col gap-3">

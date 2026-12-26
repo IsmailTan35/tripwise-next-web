@@ -3,7 +3,7 @@ import type { Gender, Reservation, ReservationItem, ReservationStatus } from "@/
 import { cn } from "@/lib/cn";
 import { formatDay, formatMoney, formatTime } from "@/lib/format";
 
-/** Rezervasyon iş kuralları (ROADMAP bölüm 5); kesin denetim API'dedir. */
+/** Reservation business rules; the definitive check is in the API. */
 export const HOLD_MINUTES = 10;
 export const MAX_SEATS_PER_RESERVATION = 5;
 
@@ -33,7 +33,7 @@ export function ReservationStatusBadge({ status }: { status: ReservationStatus }
   );
 }
 
-/** Koltukları hâlâ tutan (süresi işleyen) durumlar. */
+/** States that still hold the seats (the hold is running). */
 export function isHolding(status: ReservationStatus): boolean {
   return status === "Draft" || status === "PendingPayment";
 }
@@ -49,7 +49,7 @@ export function formatCountdown(seconds: number): string {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-/** "İzmir -> Ankara" başlığı, firma ve kalkış günü/saati. */
+/** The "İzmir -> Ankara" heading, the company and the departure day/time. */
 export function TripHeadline({
   trip,
   className,
@@ -74,7 +74,7 @@ export function TripHeadline({
   );
 }
 
-/** Koltuk satırları ve toplam; ödeme adımlarının yan sütununda ve bilet ayrıntısında ortak. */
+/** Seat lines and the total; shared by the side column of the checkout steps and the ticket detail. */
 export function ReservationSummary({
   reservation,
   className,

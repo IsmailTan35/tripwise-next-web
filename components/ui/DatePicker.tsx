@@ -7,9 +7,9 @@ import { IconButton } from "./Button";
 import { CONTROL_CLASS } from "./Field";
 
 /**
- * Tarih seçici: yerel <input type="date"> (mobilde işletim sisteminin kendi
- * takvimi açılır, klavye ve ekran okuyucu desteği hazır gelir) ve iki yanında
- * bir gün geri/ileri düğmeleri. Değer "YYYY-AA-GG" biçimindedir.
+ * Date picker: a native <input type="date"> (on mobile the operating system's own
+ * calendar opens, keyboard and screen reader support come built in) with
+ * previous/next day buttons on either side. The value is in "YYYY-MM-DD" format.
  */
 export function DatePicker({
   value,

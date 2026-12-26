@@ -11,8 +11,8 @@ export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputEleme
 }
 
 /**
- * Yerel <select>. Seçenekleri `options` ile ya da `children` olarak verin.
- * `placeholder` verilirse seçilemeyen boş bir ilk seçenek eklenir.
+ * Native <select>. Pass the options via `options` or as `children`.
+ * If `placeholder` is given, an unselectable empty first option is added.
  */
 export function Select({
   className,
@@ -42,9 +42,9 @@ export function Select({
 }
 
 /**
- * Etiket + denetim + yardım/hata metni. Denetimi `children` olarak verin:
+ * Label + control + help/error text. Pass the control as `children`:
  * <Field label="E-posta" error={errors.email}><Input ... /></Field>
- * Denetime `aria-invalid={!!error}` vermek kırmızı kenarlığı açar.
+ * Setting `aria-invalid={!!error}` on the control turns on the red border.
  */
 export function Field({
   label,

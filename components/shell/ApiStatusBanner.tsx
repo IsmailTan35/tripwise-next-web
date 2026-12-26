@@ -8,10 +8,10 @@ import { getReachability, subscribeReachability } from "@/lib/api/reachability";
 const RETRY_MS = 5000;
 
 /**
- * API'ye ulaşılamadığında tüm sayfaların üstünde görünen uyarı şeridi.
- * Açılışta bir kez sağlık uç noktasını yoklar; ulaşılamıyorsa API geri gelene
- * kadar birkaç saniyede bir yeniden dener ve şerit kendiliğinden kalkar.
- * Sahte veri kipinde bunun yerine küçük bir "sahte veri" bilgisi gösterir.
+ * Warning banner shown above every page when the API is unreachable.
+ * It probes the health endpoint once on load; if unreachable it retries every
+ * few seconds until the API is back and the banner goes away by itself.
+ * In mock data mode it shows a small "mock data" note instead.
  */
 export function ApiStatusBanner() {
   const reachability = useSyncExternalStore(
@@ -24,7 +24,7 @@ export function ApiStatusBanner() {
     if (reachability === "online") return;
     const controller = new AbortController();
     const ping = () => void pingApi(controller.signal).catch(() => {});
-    // "unknown": hemen yokla; "offline": aralıklarla yeniden dene.
+    // "unknown": probe right away; "offline": retry at intervals.
     if (reachability === "unknown") ping();
     const timer = setInterval(ping, RETRY_MS);
     return () => {

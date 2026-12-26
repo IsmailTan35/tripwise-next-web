@@ -1,24 +1,27 @@
-import type { ReactNode } from "react";
-import { Badge, Icon, TicketCard } from "@/components/ui";
-import type { ReservationDraft } from "@/lib/api";
+"use client";
+
+import { Badge, ButtonLink, Icon, TicketCard } from "@/components/ui";
+import type { AssistantDraft } from "@/lib/api";
 import { formatDay, formatMoney, formatTime } from "@/lib/format";
+import { useSecondsUntil } from "@/lib/hooks/useNow";
+import { formatCountdown } from "@/components/booking/reservation-ui";
 
 /**
- * Asistanın hazırladığı taslak rezervasyonun onay kartı. Model rezervasyonu
- * kesinleştiremez (guardrail): kesinleştirme yalnızca kullanıcının bu
- * karttaki düğmeyle çağırdığı ayrı uç noktadan geçer.
+ * Asistanın hazırladığı taslak rezervasyonun ONAY KARTI.
  *
- * Görsel taslaktır; düğmeler `actions` ile dışarıdan verilir. Dalga 3'te
- * confirmDraft() çağrısı ve geri sayım buraya bağlanacak.
+ * Kart yalnızca yapılandırılmış veriden (`AssistantDraft`, bkz.
+ * lib/api/assistant.ts) çizilir; asistanın cevap metni ayrıştırılmaz ve
+ * metinden hiçbir eylem tetiklenmez. Model rezervasyonu kesinleştiremez ve
+ * ödeme alamaz (guardrail): "Onayla" kullanıcıyı normal rezervasyon akışına
+ * (`/checkout/{draftId}`: yolcu bilgisi -> ödeme) götürür; onay isteği ve
+ * ödeme orada, kullanıcının kendi tıklamalarıyla gider.
  */
-export function DraftReservationCard({
-  draft,
-  actions,
-}: {
-  draft: ReservationDraft;
-  actions?: ReactNode;
-}) {
+export function DraftReservationCard({ draft }: { draft: AssistantDraft }) {
   const { trip } = draft;
+  const secondsLeft = useSecondsUntil(draft.expiresAt);
+  const expired = secondsLeft === 0;
+  const seatNumbers = draft.seats.map((seat) => seat.seatNumber);
+
   return (
     <TicketCard
       orientation="stacked"
@@ -28,23 +31,53 @@ export function DraftReservationCard({
         <>
           <div className="flex items-baseline justify-between">
             <span className="text-sm font-semibold">Toplam</span>
-            <span className="font-mono text-xl font-semibold">{formatMoney(draft.totalPrice)}</span>
+            <span className="font-mono text-xl font-semibold">{formatMoney(draft.totalAmount)}</span>
           </div>
-          {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
-          <p className="flex items-center gap-1.5 text-xs text-muted">
-            <Icon name="lock" size={12} />
-            Siz onaylamadan rezervasyon kesinleşmez ve ödeme alınmaz.
+          {expired ? (
+            <p className="text-sm text-muted">
+              Bu taslağın süresi doldu; koltuklar serbest bırakıldı. Asistandan yeniden taslak
+              isteyebilir ya da koltukları kendiniz seçebilirsiniz.
+            </p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <ButtonLink
+                href={`/checkout/${encodeURIComponent(draft.draftId)}`}
+                variant="primary"
+                icon="check"
+              >
+                Onayla ve yolcu bilgilerine geç
+              </ButtonLink>
+            </div>
+          )}
+          <p className="flex items-start gap-1.5 text-xs text-muted">
+            <Icon name="lock" size={12} className="mt-0.5 shrink-0" />
+            Siz onaylamadan rezervasyon kesinleşmez. Ödemeyi asistan değil, bir sonraki adımda siz
+            yaparsınız.
           </p>
         </>
       }
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Badge tone="warn" icon="clock">
-          Onayınızı bekliyor
-        </Badge>
-        <span className="font-mono text-xs text-muted">
-          koltuklar {formatTime(draft.expiresAt)}&apos;e kadar tutuluyor
-        </span>
+        {expired ? (
+          <Badge tone="neutral" icon="clock">
+            Süresi doldu
+          </Badge>
+        ) : (
+          <Badge tone="warn" icon="clock">
+            Onayınızı bekliyor
+          </Badge>
+        )}
+        {!expired && (
+          <span role="timer" className="font-mono text-xs text-muted">
+            koltuklar {secondsLeft === null ? formatTime(draft.expiresAt) : formatCountdown(secondsLeft)}{" "}
+            {secondsLeft === null ? "saatine kadar" : "daha"} tutuluyor
+          </span>
+        )}
+        {draft.pnr && (
+          <span className="ml-auto font-mono text-xs tracking-widest text-muted uppercase">
+            PNR {draft.pnr}
+          </span>
+        )}
       </div>
       <p className="mt-3 flex flex-wrap items-center gap-x-2 font-display text-lg font-bold">
         {trip.origin.city}
@@ -64,8 +97,8 @@ export function DraftReservationCard({
           <dd className="font-mono font-semibold">{formatTime(trip.arrivalAt)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-muted">{draft.seatNumbers.length > 1 ? "Koltuklar" : "Koltuk"}</dt>
-          <dd className="font-mono font-semibold">{draft.seatNumbers.join(", ")}</dd>
+          <dt className="text-xs text-muted">{seatNumbers.length > 1 ? "Koltuklar" : "Koltuk"}</dt>
+          <dd className="font-mono font-semibold">{seatNumbers.join(", ")}</dd>
         </div>
       </dl>
     </TicketCard>

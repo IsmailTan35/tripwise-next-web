@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Button, Field, Input, Notice, Select } from "@/components/ui";
 import {
   ApiError,
+  confirmAssistantDraft,
   confirmReservation,
   errorMessage,
   type Gender,
@@ -97,7 +98,11 @@ export function PassengerStep({
 
     setSubmitting(true);
     try {
-      const confirmed = await confirmReservation(reservation.id, {
+      // Asistanın taslağı kendi onay uç noktasından geçer (yalnızca kullanıcı çağırabilir);
+      // web'den açılan taslak rezervasyon uç noktasından. Gövde ve sonuç aynıdır.
+      const confirm =
+        reservation.source === "Assistant" ? confirmAssistantDraft : confirmReservation;
+      const confirmed = await confirm(reservation.id, {
         passengers: reservation.items.map((item, index) => ({
           seatNumber: item.seatNumber,
           firstName: passengers[index].firstName.trim(),

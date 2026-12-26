@@ -3,24 +3,31 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui";
 import { CONTROL_CLASS } from "@/components/ui/Field";
+import { CHAT_MESSAGE_MAX } from "@/lib/api";
 import { cn } from "@/lib/cn";
 
-/** Mesaj girdisi: Enter gönderir, Shift+Enter satır atlar. */
+/**
+ * Mesaj girdisi: Enter gönderir, Shift+Enter satır atlar. Cevap beklenirken
+ * (`busy`) gönder düğmesi "İptal" düğmesine döner; yazılan metin korunur.
+ */
 export function Composer({
   onSend,
-  disabled = false,
+  onCancel,
+  busy = false,
   placeholder = "Asistana bir şey sorun…",
 }: {
-  onSend?: (text: string) => void;
-  disabled?: boolean;
+  onSend: (text: string) => void;
+  /** Bekleyen isteği iptal eder. */
+  onCancel?: () => void;
+  busy?: boolean;
   placeholder?: string;
 }) {
   const [text, setText] = useState("");
 
   const submit = () => {
     const trimmed = text.trim();
-    if (!trimmed || disabled) return;
-    onSend?.(trimmed);
+    if (!trimmed || busy) return;
+    onSend(trimmed);
     setText("");
   };
 
@@ -37,11 +44,12 @@ export function Composer({
         <textarea
           rows={1}
           value={text}
-          disabled={disabled}
+          maxLength={CHAT_MESSAGE_MAX}
           placeholder={placeholder}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
+            // Türkçe klavyede birleşik tuş girişi (IME) sürerken Enter gönderme.
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               submit();
             }
@@ -49,15 +57,15 @@ export function Composer({
           className={cn(CONTROL_CLASS, "field-sizing-content max-h-40 min-h-11 resize-none py-2.5")}
         />
       </label>
-      <Button
-        type="submit"
-        variant="primary"
-        icon="send"
-        disabled={disabled || !text.trim()}
-        className="h-11"
-      >
-        Gönder
-      </Button>
+      {busy ? (
+        <Button type="button" icon="stop" onClick={onCancel} className="h-11">
+          İptal
+        </Button>
+      ) : (
+        <Button type="submit" variant="primary" icon="send" disabled={!text.trim()} className="h-11">
+          Gönder
+        </Button>
+      )}
     </form>
   );
 }

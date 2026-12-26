@@ -13,7 +13,7 @@ export default function TicketsPage() {
       description="Rezervasyonlarınız, biletleriniz ve tamamlanmayı bekleyen koltuk tutmalarınız."
       width="medium"
     >
-      {/* Süzgeç ve sayfa URL'de yaşar; useSearchParams kullanan bileşen Suspense sınırı ister. */}
+      {/* The filter and the page live in the URL; a component using useSearchParams needs a Suspense boundary. */}
       <Suspense fallback={null}>
         <TicketList />
       </Suspense>

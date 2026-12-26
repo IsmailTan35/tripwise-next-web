@@ -19,9 +19,9 @@ import { Composer } from "./Composer";
 import { MessageBubble, type ChatItem } from "./MessageBubble";
 
 /**
- * Tarayıcının bekleme sınırı (bkz. ASSISTANT_TIMEOUT_SECONDS). Süre dolunca
- * tarayıcı beklemeyi keser ve kullanıcıya ne olduğunu söyler; sunucu
- * tarafındaki istek bundan etkilenmeyebilir.
+ * The browser's wait limit (see ASSISTANT_TIMEOUT_SECONDS). When it runs out
+ * the browser stops waiting and tells the user what happened; the request on
+ * the server side may not be affected by this.
  */
 const CLIENT_TIMEOUT_MS = ASSISTANT_TIMEOUT_SECONDS * 1000;
 
@@ -104,7 +104,7 @@ function fromApiMessage(message: AssistantMessage): ChatItem {
 
 let localId = 0;
 
-/** Olay işleyicisinden çağrılır; bileşen gövdesinde saat okunmaz. */
+/** Called from an event handler; the clock is not read in the component body. */
 const nowMs = () => Date.now();
 
 function localUserItem(content: string): ChatItem {
@@ -121,7 +121,7 @@ function localUserItem(content: string): ChatItem {
   };
 }
 
-/** Cevap beklenirken gösterilen balon: geçen süre ve ne olduğunun açıklaması. */
+/** The bubble shown while waiting for an answer: elapsed time and an explanation of what is going on. */
 function PendingBubble({ startedAt }: { startedAt: number }) {
   const now = useNowSeconds();
   const elapsed = now === null ? 0 : Math.max(0, now - Math.floor(startedAt / 1000));
@@ -150,19 +150,19 @@ function PendingBubble({ startedAt }: { startedAt: number }) {
 }
 
 /**
- * Asistan sohbeti: `POST /api/assistant/chat` ve konuşma geçmişi.
+ * Assistant chat: `POST /api/assistant/chat` and the conversation history.
  *
- * Konuşma kimliği URL'de yaşar (`?c=`): sayfa yenilenince ya da bağlantı
- * yeniden açılınca geçmiş `GET /api/assistant/conversations/{id}` ile gelir.
- * Her cevabın yanında yapılan araç çağrıları, politika kaynakları ve varsa
- * taslak onay kartı gösterilir.
+ * The conversation id lives in the URL (`?c=`): when the page is reloaded or the
+ * link is reopened, the history comes from `GET /api/assistant/conversations/{id}`.
+ * Each answer is shown with the tool calls made, the policy sources and, if any,
+ * the draft confirmation card.
  */
 export function AssistantChat() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // Geçmişi yüklenecek konuşma: sayfa açılırken URL'de olan. Bu oturumda açılan
-  // yeni konuşmanın mesajları zaten yerel listededir; onun için geçmiş istenmez.
+  // The conversation whose history is loaded: the one in the URL when the page opens. The messages
+  // of a new conversation started in this session are already in the local list; no history is requested for it.
   const [historyId, setHistoryId] = useState(() => searchParams.get(CONVERSATION_PARAM));
   const [conversationId, setConversationId] = useState(historyId);
   const [localItems, setLocalItems] = useState<ChatItem[]>([]);
@@ -182,13 +182,13 @@ export function AssistantChat() {
     [history.data, localItems],
   );
 
-  // Yeni mesaj ve bekleme durumu görünür kalsın.
+  // Keep the new message and the waiting state in view.
   useEffect(() => {
     if (items.length === 0 && pendingSince === null) return;
     bottomRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
   }, [items.length, pendingSince, failure]);
 
-  // Sayfadan çıkılırken bekleyen istek kesilir.
+  // The pending request is aborted when leaving the page.
   useEffect(() => () => controllerRef.current?.abort(), []);
 
   const busy = pendingSince !== null;
@@ -264,7 +264,7 @@ export function AssistantChat() {
   const retry = () => {
     if (!failure) return;
     const { text } = failure;
-    // Cevapsız kalan kopya listeden çıkar; yeniden gönderim yeni bir mesaj olarak eklenir.
+    // The unanswered copy is removed from the list; the resend is added as a new message.
     setLocalItems((prev) => prev.filter((item) => !(item.undelivered && item.content === text)));
     void send(text);
   };

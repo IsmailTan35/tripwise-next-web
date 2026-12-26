@@ -67,7 +67,7 @@ function Steps({ current }: { current: number }) {
   );
 }
 
-/** Koltukların tutulduğu sürenin geri sayımı; son dakikada uyarı tonuna geçer. */
+/** Countdown of the seat hold; switches to the warning tone in the last minute. */
 function HoldCountdown({ seconds, expiresAt }: { seconds: number | null; expiresAt: string }) {
   const urgent = seconds !== null && seconds <= 60;
   return (
@@ -99,16 +99,16 @@ function HoldCountdown({ seconds, expiresAt }: { seconds: number | null; expires
 }
 
 /**
- * Rezervasyonu tamamlama akışı: `/checkout/{rezervasyonId}`.
+ * Checkout flow: `/checkout/{reservationId}`.
  *
- * Hangi adımın gösterileceğini rezervasyonun API'deki DURUMU belirler; adım
- * tarayıcıda saklanmaz. Böylece sayfa yenilenince, başka sekmede açılınca ya da
- * asistanın taslağından gelince akış doğru yerden sürer:
+ * The reservation's STATE in the API decides which step is shown; the step is
+ * not stored in the browser. So when the page is reloaded, opened in another tab or
+ * reached from an assistant draft, the flow resumes from the right place:
  *
- *   Draft          -> yolcu bilgisi   (POST /confirm)
- *   PendingPayment -> ödeme           (POST /payments, Idempotency-Key)
- *   Confirmed      -> bilet sayfası
- *   Expired / Cancelled -> süre doldu, aramaya dönüş
+ *   Draft          -> passenger details (POST /confirm)
+ *   PendingPayment -> payment           (POST /payments, Idempotency-Key)
+ *   Confirmed      -> ticket page
+ *   Expired / Cancelled -> hold expired, back to search
  */
 export function CheckoutView() {
   const { id } = useParams<{ id: string }>();
@@ -117,7 +117,7 @@ export function CheckoutView() {
   const { user } = useAuth();
 
   const query = useApiQuery(`reservation:${id}`, (signal) => getReservation(id, signal));
-  // Onay ve ödeme yanıtları güncel rezervasyonu taşır; yeniden istemeye gerek kalmaz.
+  // The confirm and payment responses carry the current reservation; no need to request it again.
   const [override, setOverride] = useState<Reservation | null>(null);
   const [staleMessage, setStaleMessage] = useState<string | null>(null);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
@@ -129,7 +129,7 @@ export function CheckoutView() {
   const secondsLeft = useSecondsUntil(holding ? reservation?.expiresAt : null);
   const timedOut = holding && secondsLeft === 0;
 
-  // Süre tarayıcıda doldu: sunucudaki kesin durumu bir kez sor (Expired'a çevrilmiş olabilir).
+  // The hold ran out in the browser: ask the server once for the definitive state (it may have been set to Expired).
   const { reload } = query;
   const askedAfterTimeout = useRef(false);
   useEffect(() => {
@@ -139,7 +139,7 @@ export function CheckoutView() {
     }
   }, [timedOut, reload]);
 
-  // Sunucudan gelen daha yeni bir yanıt yerel kopyanın önüne geçer.
+  // A newer response from the server takes precedence over the local copy.
   const refresh = () => {
     setOverride(null);
     reload();
@@ -208,7 +208,7 @@ export function CheckoutView() {
     refresh();
   };
 
-  // --- Koltukları artık tutmayan durumlar -------------------------------------------------
+  // --- States that no longer hold the seats -------------------------------------------------
 
   if (reservation.status === "Confirmed") {
     return (
@@ -268,7 +268,7 @@ export function CheckoutView() {
     );
   }
 
-  // --- Etkin adım: yolcu bilgisi ya da ödeme ----------------------------------------------
+  // --- Active step: passenger details or payment ----------------------------------------------
 
   const step = reservation.status === "Draft" ? 1 : 2;
 

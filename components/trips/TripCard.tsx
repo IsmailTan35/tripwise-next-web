@@ -2,7 +2,7 @@ import { Badge, ButtonLink, TicketCard } from "@/components/ui";
 import type { TripSummary } from "@/lib/api";
 import { formatDuration, formatMoney, formatTime } from "@/lib/format";
 
-/** Kalkış — süre — varış şeridi. Sonuç kartında ve sefer ayrıntısında ortak. */
+/** Departure — duration — arrival strip. Shared by the result card and the trip detail. */
 export function TripTimeline({ trip }: { trip: TripSummary }) {
   return (
     <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3">
@@ -32,14 +32,14 @@ export function TripTimeline({ trip }: { trip: TripSummary }) {
   );
 }
 
-/** Boş koltuk sayısı; azaldıkça uyarı tonuna geçer. */
+/** Number of available seats; switches to the warning tone as it gets low. */
 export function SeatsLeftBadge({ count }: { count: number }) {
   if (count === 0) return <Badge tone="danger">Dolu</Badge>;
   if (count <= 5) return <Badge tone="warn">Son {count} koltuk</Badge>;
   return <Badge tone="ok">{count} boş koltuk</Badge>;
 }
 
-/** Arama sonucundaki tek sefer: bilet gövdesinde yolculuk, koçanda fiyat ve eylem. */
+/** A single trip in the search results: the journey in the ticket body, price and action in the stub. */
 export function TripCard({ trip }: { trip: TripSummary }) {
   const full = trip.availableSeats === 0;
   return (

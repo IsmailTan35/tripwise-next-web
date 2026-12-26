@@ -1,4 +1,4 @@
-/** Koşullu sınıf adlarını birleştirir: cn("a", koşul && "b"). */
+/** Joins conditional class names: cn("a", condition && "b"). */
 export function cn(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(" ");
 }

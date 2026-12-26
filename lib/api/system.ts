@@ -1,8 +1,8 @@
-/** Sistem uç noktaları: sağlık denetimi. */
+/** System endpoints: health check. */
 
 import { request } from "./client";
 
-/** API ayakta mı? Sonuç reachability deposuna da yansır (bkz. client.ts). */
+/** Is the API up? The result is also reflected in the reachability store (see client.ts). */
 export async function pingApi(signal?: AbortSignal): Promise<void> {
   await request("/health/live", { auth: false, signal });
 }

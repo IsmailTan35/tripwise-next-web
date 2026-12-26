@@ -1,4 +1,4 @@
-# Çok aşamalı derleme: bağımlılıklar -> build -> yalnızca standalone çıktıyı taşıyan çalışma imajı.
+# Multi-stage build: dependencies -> build -> runtime image that carries only the standalone output.
 FROM node:22-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -7,8 +7,8 @@ RUN npm ci
 FROM node:22-slim AS builder
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
-# NEXT_PUBLIC_* değerleri derleme sırasında istemci paketine gömülür;
-# çalışma zamanında değiştirilemez. Farklı adres için --build-arg kullanın.
+# NEXT_PUBLIC_* values are inlined into the client bundle at build time;
+# they cannot be changed at runtime. Use --build-arg for a different address.
 ARG NEXT_PUBLIC_API_URL=http://localhost:5080
 ARG NEXT_PUBLIC_API_MOCK=
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL

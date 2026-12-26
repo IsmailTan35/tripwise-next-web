@@ -1,11 +1,11 @@
 /**
- * Alanlar arası ortak tipler.
+ * Types shared across domains.
  *
- * DTO tipleri `generated/schema.d.ts` dosyasından (çalışan API'nin OpenAPI
- * belgesi, `npm run gen:api`) türetilir; alan dosyaları `Dto<"...">` ile
- * şemadaki adı verir. Enum'lar şemada ad birleşimi olarak gelir ve doğrudan
- * kullanılır. Belgenin tel üstündeki JSON'dan saptığı birkaç yer burada ve
- * alan dosyalarında elle düzeltilir (bkz. README, "API tipleri").
+ * DTO types are derived from `generated/schema.d.ts` (the running API's OpenAPI
+ * document, `npm run gen:api`); domain files pass the schema name with
+ * `Dto<"...">`. Enums come as a union of names in the schema and are used
+ * directly. The few places where the document deviates from the JSON on the wire
+ * are fixed by hand here and in the domain files (see README, "API types").
  */
 
 import type { components } from "./generated/schema";
@@ -15,10 +15,10 @@ type Schemas = components["schemas"];
 type IsNumberOrString<T> = [number] extends [T] ? ([string] extends [T] ? true : false) : false;
 
 /**
- * Üretilen tipi tel üstündeki JSON'a göre daraltır. .NET 10'un OpenAPI üreticisi
- * sayıları `number | string` diye bildirir (JSON okurken "42" de kabul edildiği
- * için); API yanıtlarında ise her zaman sayı yazar. Bu tip o birleşimi
- * `number`'a indirir, gerisine dokunmaz.
+ * Narrows the generated type to the JSON on the wire. The .NET 10 OpenAPI generator
+ * declares numbers as `number | string` (because "42" is also accepted when reading
+ * JSON); in API responses, however, it always writes a number. This type reduces that
+ * union to `number` and leaves the rest alone.
  */
 export type Wire<T> =
   IsNumberOrString<T> extends true
@@ -29,10 +29,10 @@ export type Wire<T> =
         ? { [K in keyof T]: Wire<T[K]> }
         : T;
 
-/** Şemadaki bir DTO'nun tel biçimi: `Dto<"TripSummaryDto">`. */
+/** The wire shape of a DTO from the schema: `Dto<"TripSummaryDto">`. */
 export type Dto<Name extends keyof Schemas> = Wire<Schemas[Name]>;
 
-/** Sayfalı liste: API'nin tüm liste uç noktalarının ortak zarfı (`PagedResultOf...`). */
+/** Paged list: the common envelope of all the API's list endpoints (`PagedResultOf...`). */
 export type Paged<T> = {
   items: T[];
   page: number;
@@ -53,8 +53,8 @@ export type Role = "Passenger" | "CompanyAdmin" | "Admin";
 
 export type Money = number;
 
-/** ISO 8601 UTC zaman damgası, ör. "2026-12-27T18:30:00Z". */
+/** ISO 8601 UTC timestamp, e.g. "2026-12-27T18:30:00Z". */
 export type IsoDateTime = string;
 
-/** Takvim günü, "YYYY-AA-GG" (Europe/Istanbul). */
+/** Calendar day, "YYYY-MM-DD" (Europe/Istanbul). */
 export type IsoDay = string;

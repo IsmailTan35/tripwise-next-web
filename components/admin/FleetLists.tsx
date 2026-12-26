@@ -26,7 +26,7 @@ const PAGE_SIZE = 10;
 const ActiveBadge = ({ active }: { active: boolean }) =>
   active ? <Badge tone="ok">Etkin</Badge> : <Badge tone="neutral">Pasif</Badge>;
 
-/** Salt okunur yönetim listesinin ortak iskeleti: başlık, firma süzgeci, tablo, sayfalama. */
+/** Shared skeleton of a read-only admin list: heading, company filter, table, pagination. */
 function AdminList<T>({
   title,
   unit,

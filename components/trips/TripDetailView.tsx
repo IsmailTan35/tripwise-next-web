@@ -35,14 +35,14 @@ import { SeatsLeftBadge, TripTimeline } from "./TripCard";
 
 const SEATS_PARAM = "seats";
 
-/** Satışa kapalı sefer durumlarının açıklaması; "Scheduled" satışa açıktır. */
+/** Explanations for trip statuses that are closed for sale; "Scheduled" is open for sale. */
 const CLOSED_STATUS: Partial<Record<TripStatus, string>> = {
   Departed: "Bu sefer kalkmış; koltuk seçimi kapalı.",
   Completed: "Bu sefer tamamlanmış; koltuk seçimi kapalı.",
   Cancelled: "Bu sefer iptal edilmiş; koltuk seçimi kapalı.",
 };
 
-/** "?seats=3,4" -> [3, 4]; bozuk ve yinelenen değerler atılır, sınır uygulanır. */
+/** "?seats=3,4" -> [3, 4]; malformed and duplicate values are dropped, the limit is applied. */
 function parseSeats(value: string | null): number[] {
   const numbers = (value ?? "")
     .split(",")
@@ -52,14 +52,14 @@ function parseSeats(value: string | null): number[] {
 }
 
 /**
- * Sefer ayrıntısı ve koltuk seçimi. Sefer ve koltuklar API'den gelir
- * (`GET /api/trips/{id}`, `/seats`). Seçim URL'de yaşar (`?seats=3,4`): sayfa
- * yenilenince ve giriş sayfasına gidip dönünce kaybolmaz.
+ * Trip detail and seat selection. The trip and the seats come from the API
+ * (`GET /api/trips/{id}`, `/seats`). The selection lives in the URL (`?seats=3,4`): it
+ * survives a page reload and a round trip to the login page.
  *
- * "Rezervasyona devam et" `POST /api/reservations` çağırır: taslak oluşur,
- * koltuklar 10 dakika tutulur ve akış `/checkout/{id}` sayfasında sürer.
- * Koltuk bu arada başkasınca alındıysa (409) harita yenilenir ve hangi
- * koltuğun gittiği söylenir.
+ * "Rezervasyona devam et" calls `POST /api/reservations`: a draft is created,
+ * the seats are held for 10 minutes and the flow continues on the `/checkout/{id}` page.
+ * If a seat was taken by someone else in the meantime (409), the map is refreshed and
+ * the user is told which seat is gone.
  */
 export function TripDetailView() {
   const { id } = useParams<{ id: string }>();
@@ -69,7 +69,7 @@ export function TripDetailView() {
   const toast = useToast();
   const { status: authStatus } = useAuth();
   const [submitting, setSubmitting] = useState(false);
-  // 409 sonrası: denenen koltuklar ve sunucunun mesajı; harita yenilenince hangisinin gittiği hesaplanır.
+  // After a 409: the attempted seats and the server's message; once the map is refreshed, which one is gone is computed.
   const [conflict, setConflict] = useState<{ attempted: number[]; message: string } | null>(null);
 
   const selected = parseSeats(searchParams.get(SEATS_PARAM));
@@ -124,18 +124,18 @@ export function TripDetailView() {
 
   const data = trip.data;
   const closedReason = CLOSED_STATUS[data.status];
-  // URL'deki seçimden yalnızca hâlâ boş olan koltuklar geçerlidir (başkası almış olabilir).
+  // Of the selection in the URL only the seats that are still available count (someone else may have taken one).
   const chosen = seats.data.filter(
     (seat) => selected.includes(seat.number) && seat.status === "Available",
   );
   const chosenNumbers = chosen.map((seat) => seat.number);
   const total = chosen.reduce((sum, seat) => sum + seat.price, 0);
-  // İlk ve son durak üstteki şeritte zaten var; yalnızca ara duraklar listelenir.
+  // The first and last stops are already in the strip above; only the intermediate stops are listed.
   const midStops = data.stops.slice(1, -1);
 
   const handleContinue = async () => {
     if (authStatus !== "authenticated") {
-      // Rezervasyon giriş ister; seçim URL'de olduğu için dönüşte korunur.
+      // A reservation requires sign-in; the selection is in the URL, so it is kept on return.
       router.push(`/login?next=${encodeURIComponent(hrefWith(chosenNumbers))}`);
       return;
     }
@@ -144,12 +144,12 @@ export function TripDetailView() {
     try {
       const reservation = await createReservation({ tripId: data.id, seatNumbers: chosenNumbers });
       router.push(`/checkout/${encodeURIComponent(reservation.id)}`);
-      // Yönlendirme sürerken düğme "yükleniyor" kalır; ikinci tıklama ikinci taslak açmasın.
+      // The button stays in the "loading" state during the redirect, so a second click does not create a second draft.
       return;
     } catch (err) {
       const code = err instanceof ApiError ? err.code : undefined;
       if (code === RESERVATION_ERROR.seatsUnavailable || code === RESERVATION_ERROR.seatsBusy) {
-        // Koltuk az önce alındı: haritayı yenile; giden koltuklar aşağıda adıyla gösterilir.
+        // The seat was just taken: refresh the map; the seats that are gone are named below.
         setConflict({ attempted: chosenNumbers, message: errorMessage(err) });
         seats.reload();
         trip.reload();
@@ -161,7 +161,7 @@ export function TripDetailView() {
     setSubmitting(false);
   };
 
-  // Yenilenen haritada artık boş olmayan, az önce denenmiş koltuklar.
+  // The just-attempted seats that are no longer available in the refreshed map.
   const lostSeats =
     conflict && !seats.loading
       ? conflict.attempted.filter(

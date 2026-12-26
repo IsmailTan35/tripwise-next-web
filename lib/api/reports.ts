@@ -1,23 +1,23 @@
-/** Rapor uç noktaları. */
+/** Report endpoints. */
 
 import { api } from "./client";
 import type { Dto, IsoDay } from "./types";
 
 /**
- * Güzergâh bazında doluluk (T-SQL view + stored procedure çıktısı). Şema
- * alanları isteğe bağlı bildirir; yanıtta hepsi doludur. `occupancyRate`
- * 0-1 arası orandır (satılan / toplam koltuk).
+ * Occupancy per route (output of a T-SQL view + stored procedure). The schema
+ * declares the fields as optional; in the response they are all filled in. `occupancyRate`
+ * is a ratio between 0 and 1 (sold / total seats).
  */
 export type RouteOccupancyRow = Required<Dto<"RouteOccupancyRow">>;
 
 export type RouteOccupancyQuery = {
   from: IsoDay;
   to: IsoDay;
-  /** Admin için isteğe bağlı; CompanyAdmin yalnızca kendi firmasını görür. */
+  /** Optional for Admin; CompanyAdmin sees only their own company. */
   companyId?: string;
 };
 
-/** API'nin kabul ettiği en uzun tarih aralığı (gün); RouteOccupancyQueryValidator ile aynı. */
+/** The longest date range the API accepts (days); same as RouteOccupancyQueryValidator. */
 export const OCCUPANCY_MAX_RANGE_DAYS = 366;
 
 export function getRouteOccupancy(

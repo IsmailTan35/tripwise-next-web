@@ -5,7 +5,7 @@ import { AppShell } from "@/components/shell";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
-// Üç yazı tipi, üç görev: gövde metni, başlıklar ve "bilet verisi" (saat, fiyat, koltuk, PNR).
+// Three typefaces, three jobs: body text, headings and "ticket data" (time, price, seat, PNR).
 const body = Instrument_Sans({ variable: "--font-body", subsets: ["latin", "latin-ext"] });
 const heading = Bricolage_Grotesque({
   variable: "--font-heading",
@@ -27,8 +27,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    // data-theme'i ilk boyamadan önce satır içi betik yazar; bu yüzden
-    // suppressHydrationWarning gerekir (bkz. lib/theme.ts).
+    // An inline script writes data-theme before first paint; that is why
+    // suppressHydrationWarning is needed (see lib/theme.ts).
     <html
       lang="tr"
       data-theme="light"

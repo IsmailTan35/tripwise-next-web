@@ -36,13 +36,13 @@ function valuesOf(trip: AdminTrip | null): Values {
 }
 
 /**
- * Sefer oluşturma ve düzenleme penceresi.
+ * Dialog for creating and editing a trip.
  *
- * Düzenlemede yalnızca kalkış zamanı ve taban fiyat değişir (güzergâh ve
- * otobüs sabittir). İstek, kaydın okunduğu andaki `rowVersion` değerini taşır;
- * kayıt bu arada başka biri tarafından değiştirildiyse API 409 döner ve
- * pencere kapanmaz: kullanıcı güncel kaydı yükler, farkı görür, değişikliğini
- * yeniden uygular. Böylece kimse başkasının değişikliğini görmeden ezmez.
+ * When editing, only the departure time and the base price change (the route and
+ * the bus are fixed). The request carries the `rowVersion` value from when the record
+ * was read; if someone else changed the record in the meantime the API returns 409 and
+ * the dialog stays open: the user loads the current record, sees the difference and
+ * reapplies their change. This way nobody overwrites someone else's change unseen.
  */
 export function TripFormDialog({
   trip,
@@ -51,14 +51,14 @@ export function TripFormDialog({
   onClose,
   onSaved,
 }: {
-  /** null: yeni sefer. */
+  /** null: new trip. */
   trip: AdminTrip | null;
   routes: AdminRoute[];
   buses: AdminBus[];
   onClose: () => void;
   onSaved: (trip: AdminTrip, mode: "created" | "updated") => void;
 }) {
-  // Düzenlemenin dayandığı kayıt; 409 sonrası "güncel kaydı yükle" ile değişir.
+  // The record the edit is based on; replaced via "güncel kaydı yükle" after a 409.
   const [base, setBase] = useState<AdminTrip | null>(trip);
   const [values, setValues] = useState<Values>(() => valuesOf(trip));
   const [errors, setErrors] = useState<Partial<Record<Fields, string>>>({});
@@ -70,7 +70,7 @@ export function TripFormDialog({
 
   const editing = base !== null;
   const route = routes.find((r) => r.id === values.routeId);
-  // Otobüs güzergâhla aynı firmadan olmalı; pasif otobüse ve güzergâha sefer planlanamaz.
+  // The bus must belong to the same company as the route; no trip can be scheduled on an inactive bus or route.
   const routeOptions = routes.filter((r) => r.isActive);
   const busOptions = buses.filter((b) => b.isActive && (!route || b.companyId === route.companyId));
   const bus = buses.find((b) => b.id === values.busId);
@@ -79,7 +79,7 @@ export function TripFormDialog({
     setValues((prev) => ({
       ...prev,
       [field]: value,
-      // Güzergâh değişince başka firmanın otobüsü seçili kalmasın.
+      // When the route changes, do not leave another company's bus selected.
       ...(field === "routeId" ? { busId: "" } : null),
     }));
     setErrors((prev) => ({ ...prev, [field]: undefined }));
@@ -116,7 +116,7 @@ export function TripFormDialog({
         const saved = await updateAdminTrip(base.id, {
           departureAt,
           basePrice,
-          rowVersion: base.rowVersion, // okunduğu andaki sürüm; eskiyse 409
+          rowVersion: base.rowVersion, // the version from when it was read; 409 if stale
         });
         onSaved(saved, "updated");
       } else {
@@ -143,7 +143,7 @@ export function TripFormDialog({
         });
         setFormError(fields.rowVersion ?? null);
       } else {
-        // İş kuralı (422) ve çakışma (409): ör. otobüs o saatte başka seferde, kalkış geçmişte.
+        // Business rule (422) and conflict (409): e.g. the bus is on another trip at that time, the departure is in the past.
         setFormError(errorMessage(err));
       }
     } finally {
@@ -151,7 +151,7 @@ export function TripFormDialog({
     }
   };
 
-  /** 409 sonrası: güncel kaydı yükler; form güncel değerlere döner, yeni `rowVersion` alınır. */
+  /** After a 409: loads the current record; the form resets to the current values and the new `rowVersion` is taken. */
   const loadCurrent = async () => {
     if (!base) return;
     setReloading(true);

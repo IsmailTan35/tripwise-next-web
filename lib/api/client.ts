@@ -1,16 +1,16 @@
 /**
- * TripWise API ile konuşan ortak katman. Alan dosyaları (auth.ts, trips.ts,
- * reservations.ts ...) yalnızca buradaki `api.get/post/put/delete`
- * yardımcılarını kullanır; doğrudan `fetch` çağırmaz.
+ * The shared layer that talks to the TripWise API. Domain files (auth.ts, trips.ts,
+ * reservations.ts ...) use only the `api.get/post/put/delete` helpers
+ * defined here; they never call `fetch` directly.
  *
- * Bu katmanın üstlendikleri:
- *  - temel adres (NEXT_PUBLIC_API_URL) ve sorgu dizesi kurma,
- *  - `Authorization: Bearer <jwt>` başlığı,
- *  - süresi dolan erişim belirtecini yenileme; 401'de BİR kez yenileyip isteği yeniden deneme
- *    (eşzamanlı isteklerde ve sekmeler arasında tek yenileme çağrısı),
- *  - ProblemDetails gövdelerini ve ağ hatalarını tek tipe (ApiError) çevirme,
- *  - `Idempotency-Key` başlığı,
- *  - NEXT_PUBLIC_API_MOCK=1 iken isteği sahte katmana yönlendirme (sayfalar farkı bilmez).
+ * What this layer takes care of:
+ *  - the base address (NEXT_PUBLIC_API_URL) and building the query string,
+ *  - the `Authorization: Bearer <jwt>` header,
+ *  - refreshing an expired access token; on a 401, refreshing ONCE and retrying the request
+ *    (a single refresh call across concurrent requests and across tabs),
+ *  - converting ProblemDetails bodies and network errors into one type (ApiError),
+ *  - the `Idempotency-Key` header,
+ *  - routing the request to the mock layer when NEXT_PUBLIC_API_MOCK=1 (pages cannot tell the difference).
  */
 
 import type { AuthResponse } from "./auth";
@@ -37,14 +37,14 @@ export type Query = Record<string, QueryValue>;
 
 export type RequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-  /** Boş, null ve undefined değerler sorgu dizesine yazılmaz. */
+  /** Empty, null and undefined values are left out of the query string. */
   query?: Query;
-  /** JSON olarak gönderilecek gövde. */
+  /** Body to send as JSON. */
   body?: unknown;
   signal?: AbortSignal;
-  /** false: Authorization başlığı eklenmez ve 401'de yenileme denenmez (giriş, kayıt, yenileme). */
+  /** false: no Authorization header is added and no refresh is attempted on a 401 (login, register, refresh). */
   auth?: boolean;
-  /** `Idempotency-Key` başlığı; bkz. newIdempotencyKey(). */
+  /** The `Idempotency-Key` header; see newIdempotencyKey(). */
   idempotencyKey?: string;
 };
 
@@ -60,10 +60,10 @@ function buildUrl(path: string, query?: Query): string {
 }
 
 /**
- * Taşıma: gerçek `fetch` ya da sahte katman. İkisi de `Response` döndürür;
- * böylece kimlik başlığı, 401 yenilemesi ve hata çevirisi sahte veriyle de
- * aynı koddan geçer. Dinamik import sahte katmanı ayrı bir parçaya ayırır;
- * kip kapalıyken tarayıcı o parçayı hiç indirmez.
+ * Transport: the real `fetch` or the mock layer. Both return a `Response`,
+ * so the auth header, the 401 refresh and the error conversion run through the
+ * same code with mock data too. The dynamic import splits the mock layer into a
+ * separate chunk; with the mode off the browser never downloads that chunk.
  */
 async function transport(url: string, init: RequestInit): Promise<Response> {
   if (API_MOCK) {
@@ -91,33 +91,33 @@ async function send(path: string, options: RequestOptions, token: string | null)
     return res;
   } catch (err) {
     if (isAbortError(err)) throw err;
-    // fetch yalnızca ağ düzeyinde başarısız olunca reddeder (API kapalı, DNS, CORS).
+    // fetch rejects only on a network-level failure (API down, DNS, CORS).
     setReachability("offline");
     throw new ApiError(0, null);
   }
 }
 
-/** Aynı sekmede eşzamanlı yenileme istekleri tek bir çağrıyı paylaşır. */
+/** Concurrent refresh requests in the same tab share a single call. */
 let refreshInFlight: Promise<AuthResponse | null> | null = null;
 
 const REFRESH_LOCK = "tripwise-auth-refresh";
 
 /**
- * Sekmeler arası kilit. Yenileme belirteci tek kullanımlıktır ve localStorage
- * üzerinden tüm sekmelerce paylaşılır; iki sekme aynı belirteci aynı anda
- * kullanırsa API ikincisini çalınmış belirteç sayıp kullanıcının TÜM
- * oturumlarını kapatır. Web Locks kilidi yenilemeleri sıraya dizer; sırası
- * gelen sekme depodaki GÜNCEL belirteci okur. Kilit desteği yoksa (eski
- * tarayıcı, güvensiz köken) yalnızca sekme içi tekilleştirme kalır.
+ * Cross-tab lock. The refresh token is single-use and shared by all tabs
+ * through localStorage; if two tabs use the same token at the same time,
+ * the API treats the second use as a stolen token and closes ALL of the
+ * user's sessions. A Web Locks lock queues the refreshes; the tab whose turn
+ * comes reads the CURRENT token from storage. Without lock support (old
+ * browser, insecure origin) only the in-tab deduplication remains.
  */
 function withRefreshLock<T>(task: () => Promise<T>): Promise<T> {
   const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
-  // lib.dom tipi geri dönüşü Promise<Promise<T>> çıkarır; çalışma anında düzleşir.
+  // The lib.dom type infers the return as Promise<Promise<T>>; it flattens at runtime.
   return locks ? (locks.request(REFRESH_LOCK, task) as Promise<T>) : task();
 }
 
 async function rotateTokens(): Promise<AuthResponse | null> {
-  // Kilidi aldıktan SONRA okunur: beklerken başka bir sekme belirteci değiştirmiş olabilir.
+  // Read AFTER taking the lock: another tab may have rotated the token while we waited.
   const refreshToken = getRefreshToken();
   if (!refreshToken) return null;
   let res: Response;
@@ -127,12 +127,12 @@ async function rotateTokens(): Promise<AuthResponse | null> {
     return null;
   }
   if (res.status === 400 || res.status === 401) {
-    // Belirteç geçersiz, süresi dolmuş ya da iptal edilmiş: oturum bitti.
+    // The token is invalid, expired or revoked: the session is over.
     clearTokens();
     notifySessionLost();
     return null;
   }
-  // 429 ve 5xx geçicidir: belirteç korunur, bu istek başarısız sayılır.
+  // 429 and 5xx are transient: the token is kept, this request counts as failed.
   if (!res.ok) return null;
   const tokens = (await res.json()) as AuthResponse;
   setTokens(tokens);
@@ -140,12 +140,12 @@ async function rotateTokens(): Promise<AuthResponse | null> {
 }
 
 /**
- * Yenileme belirteciyle yeni belirteç çifti alır; başarısızsa null döner.
- * Belirteç reddedilirse oturum düşürülür; ağ hatasında ve geçici sunucu
- * hatasında belirteç korunur ki API geri gelince oturum sürsün.
+ * Gets a new token pair with the refresh token; returns null on failure.
+ * If the token is rejected the session is dropped; on a network error or a
+ * transient server error the token is kept so the session survives once the API is back.
  *
- * Tekillik iki katmandadır: `refreshInFlight` aynı sekmedeki eşzamanlı
- * çağrıları tek isteğe indirir, `withRefreshLock` sekmeleri sıraya dizer.
+ * Uniqueness has two layers: `refreshInFlight` collapses concurrent calls in
+ * the same tab into one request, `withRefreshLock` queues the tabs.
  */
 export function refreshSession(): Promise<AuthResponse | null> {
   refreshInFlight ??= withRefreshLock(rotateTokens).finally(() => {
@@ -154,19 +154,19 @@ export function refreshSession(): Promise<AuthResponse | null> {
   return refreshInFlight;
 }
 
-/** Ham istek. Başarısız yanıtlarda ApiError fırlatır. */
+/** Raw request. Throws ApiError on unsuccessful responses. */
 export async function request(path: string, options: RequestOptions = {}): Promise<Response> {
   const useAuth = options.auth !== false;
 
-  // Erişim belirteci yoksa ya da süresi dolduysa 401'i beklemeden önce yenile.
+  // If there is no access token or it has expired, refresh up front without waiting for a 401.
   if (useAuth && !hasFreshAccessToken() && getRefreshToken()) await refreshSession();
 
   const token = useAuth ? getAccessToken() : null;
   let res = await send(path, options, token);
 
-  // 401: belirteç sunucuda geçersiz (süre, saat farkı, iptal). BİR kez yenile ve yeniden dene.
+  // 401: the token is invalid on the server (expiry, clock skew, revocation). Refresh ONCE and retry.
   if (res.status === 401 && useAuth && getRefreshToken()) {
-    // Bu istek yoldayken başka bir istek belirteci yenilediyse ikinci kez yenileme.
+    // If another request refreshed the token while this one was in flight, do not refresh a second time.
     const renewed = getAccessToken() !== token || (await refreshSession()) !== null;
     if (renewed) res = await send(path, options, getAccessToken());
   }
@@ -177,7 +177,7 @@ export async function request(path: string, options: RequestOptions = {}): Promi
 
 async function json<T>(path: string, options: RequestOptions): Promise<T> {
   const res = await request(path, options);
-  // 204 ve gövdesiz yanıtlar: çağıran taraf T'yi void olarak verir.
+  // 204 and bodiless responses: the caller passes T as void.
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   return (text ? JSON.parse(text) : undefined) as T;
@@ -196,13 +196,13 @@ export const api = {
 };
 
 /**
- * Ödeme gibi yinelenmemesi gereken istekler için anahtar üretir. Anahtarı
- * kullanıcının niyeti başına BİR kez üretin (ör. ödeme formu açıldığında) ve
- * yeniden denemelerde aynı anahtarı gönderin; her denemede yeni anahtar
- * üretmek idempotency'yi boşa çıkarır.
+ * Generates a key for requests that must not be repeated, such as payments. Generate
+ * the key ONCE per user intent (e.g. when the payment form opens) and send the
+ * same key on retries; generating a new key on every attempt
+ * defeats idempotency.
  */
 export function newIdempotencyKey(): string {
-  // randomUUID yalnızca güvenli bağlamda (https ya da localhost) vardır; yoksa yedeğe düşülür.
+  // randomUUID exists only in a secure context (https or localhost); otherwise fall back.
   const randomUUID = (crypto as Partial<Crypto>).randomUUID;
   if (randomUUID) return randomUUID.call(crypto);
   const bytes = new Uint8Array(16);

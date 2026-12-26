@@ -13,7 +13,7 @@ import { DraftReservationCard } from "./DraftReservationCard";
 import { SourceList } from "./SourceList";
 import { ToolCallIndicator } from "./ToolCallIndicator";
 
-/** Sohbet ekranındaki bir mesaj (API mesajı ya da henüz gönderilmekte olan yerel mesaj). */
+/** A message on the chat screen (an API message or a local message still being sent). */
 export type ChatItem = {
   id: string;
   role: "user" | "assistant";
@@ -24,16 +24,16 @@ export type ChatItem = {
   drafts: AssistantDraft[];
   routing: AssistantRouting | null;
   guardrails: string[];
-  /** Yalnızca bu oturumda alınan cevaplarda: modelin toplam cevap süresi. */
+  /** Only on answers received in this session: the model's total response time. */
   latencyMs?: number;
-  /** Kullanıcı mesajı için: cevap alınamadı (iptal, zaman aşımı, hata). */
+  /** For a user message: no answer was received (abort, timeout, error). */
   undelivered?: boolean;
 };
 
 /**
- * Çıktı denetimi (guardrail) devreye girdiğinde gösterilen açıklamalar. Metin
- * arayüzde sabittir: uyarı modelin yazdığından değil, API'nin `guardrails[]`
- * alanındaki koddan üretilir.
+ * Explanations shown when the output check (guardrail) kicks in. The text is
+ * fixed in the UI: the warning is produced from the code in the API's `guardrails[]`
+ * field, not from what the model wrote.
  */
 const GUARDRAIL_MESSAGES: Record<string, string> = {
   [GUARDRAIL.falseCompletionClaim]:
@@ -62,10 +62,10 @@ function GuardrailNotice({ guardrails }: { guardrails: string[] }) {
 }
 
 /**
- * Modelin yazdığı metni güvenli biçimde gösterir. Yerel model çoğu zaman
- * `**kalın**` yazar; yalnızca bu işaret biçimlendirilir. HTML olarak
- * yorumlanan hiçbir şey yoktur (React metni kaçışlar) ve metindeki adresler
- * bağlantıya çevrilmez: asistanın metni hiçbir eylemi tetikleyemez.
+ * Renders the text the model wrote safely. The local model often writes
+ * `**bold**`; only this mark is formatted. Nothing is interpreted as HTML
+ * (React escapes the text) and URLs in the text are not turned into
+ * links: the assistant's text cannot trigger any action.
  */
 function RichText({ text }: { text: string }): ReactNode {
   return text.split(/(\*\*[^*\n]+\*\*)/g).map((part, index) =>
@@ -78,8 +78,8 @@ function RichText({ text }: { text: string }): ReactNode {
 }
 
 /**
- * Tek sohbet mesajı. Asistan mesajında sırayla: araç çağrıları (metnin
- * üstünde), metin, kaynaklar, taslak onay kartları ve model bilgisi.
+ * A single chat message. In an assistant message, in order: tool calls (above
+ * the text), text, sources, draft confirmation cards and model info.
  */
 export function MessageBubble({ message }: { message: ChatItem }) {
   const isUser = message.role === "user";

@@ -1,6 +1,6 @@
 import { cn } from "@/lib/cn";
 
-/** Dönen yükleniyor göstergesi. Yanında metin yoksa `label` verin. */
+/** Spinning loading indicator. Pass `label` when there is no text next to it. */
 export function Spinner({
   size = 16,
   label,

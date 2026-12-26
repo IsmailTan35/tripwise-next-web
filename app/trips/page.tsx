@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Seferler" };
 
 export default function TripsPage() {
   return (
-    // Arama durumu URL'de yaşar; useSearchParams kullanan bileşen Suspense sınırı ister.
+    // The search state lives in the URL; a component using useSearchParams needs a Suspense boundary.
     <Suspense
       fallback={
         <div className="mx-auto w-full max-w-6xl px-4 py-8">

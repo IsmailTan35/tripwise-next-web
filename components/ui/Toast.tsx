@@ -19,7 +19,7 @@ export type ToastInput = {
   title: string;
   description?: string;
   tone?: ToastTone;
-  /** Milisaniye; verilmezse tona göre seçilir. */
+  /** Milliseconds; if omitted it is chosen by tone. */
   duration?: number;
 };
 
@@ -40,7 +40,7 @@ const TONE_ICON_CLASS: Record<ToastTone, string> = {
   danger: "text-danger",
 };
 
-/** Geçici bildirimler. Kabukta bir kez sarılır; sayfalar `useToast()` çağırır. */
+/** Transient notifications. Wrapped once in the shell; pages call `useToast()`. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const nextId = useRef(0);

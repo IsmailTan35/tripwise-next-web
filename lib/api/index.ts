@@ -1,7 +1,7 @@
 /**
- * API istemci katmanının dışa açılan yüzü. Sayfalar ve bileşenler buradan
- * içe aktarır: import { searchTrips, ApiError } from "@/lib/api".
- * Yeni alan eklerken: kendi dosyanızı açın ve buraya bir `export *` satırı ekleyin.
+ * The public face of the API client layer. Pages and components import
+ * from here: import { searchTrips, ApiError } from "@/lib/api".
+ * When adding a new domain: create your own file and add an `export *` line here.
  */
 export { api, API_MOCK, API_URL, newIdempotencyKey, refreshSession, request } from "./client";
 export type { Query, RequestOptions } from "./client";

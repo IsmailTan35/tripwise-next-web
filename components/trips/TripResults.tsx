@@ -18,7 +18,7 @@ import { parseTripSearch, toSearchQuery, tripsHref, type TripSearchState } from 
 import { TripCard } from "./TripCard";
 import { TripFilters, type TripFilterValues } from "./TripFilters";
 
-/** Sefer arama sonuçları: arama formu, süzgeçler, sonuç kartları ve sayfalama. */
+/** Trip search results: search form, filters, result cards and pagination. */
 export function TripResults() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -49,7 +49,7 @@ export function TripResults() {
   const update = (next: Partial<TripSearchState>) =>
     router.replace(tripsHref({ ...search, ...next }), { scroll: false });
 
-  // Süzgeç değişince ilk sayfaya dönülür.
+  // When a filter changes, go back to the first page.
   const setFilters = (filters: TripFilterValues) =>
     update({ timeWindow: undefined, maxPrice: undefined, company: undefined, ...filters, page: 1 });
 
@@ -58,7 +58,7 @@ export function TripResults() {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
       <Card>
-        {/* key: URL'deki arama değişince form yeni değerlerle yeniden kurulur. */}
+        {/* key: when the search in the URL changes the form is rebuilt with the new values. */}
         <SearchForm
           key={`${search.origin}|${search.destination}|${search.date}`}
           initial={search}
@@ -85,7 +85,7 @@ export function TripResults() {
 
       <div className="grid gap-6 lg:grid-cols-[17rem_1fr] lg:items-start">
         <aside aria-label="Süzgeçler">
-          {/* Dar ekranda süzgeçler açılır bölümde durur; geniş ekranda hep açıktır. */}
+          {/* On narrow screens the filters sit in a collapsible section; on wide screens they are always open. */}
           <details className="group rounded-lg border border-line bg-surface lg:hidden">
             <summary className="flex items-center gap-2 px-4 py-3 text-sm font-semibold">
               <Icon name="filter" size={16} />

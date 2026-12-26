@@ -1,26 +1,26 @@
 /**
- * ÖDEME DENEMESİ VE IDEMPOTENCY ANAHTARI
+ * PAYMENT ATTEMPT AND IDEMPOTENCY KEY
  *
- * Sorun: "Öde" isteği yola çıktıktan sonra yanıt kaybolabilir (ağ koptu,
- * sağlayıcı zaman aşımına uğradı, kullanıcı iki kez tıkladı). İstemci parayı
- * çekilip çekilmediğini bilemez; körlemesine yeniden gönderirse kart iki kez
- * çekilebilir.
+ * Problem: after the "Öde" request has left, the response can get lost (the network
+ * dropped, the provider timed out, the user clicked twice). The client cannot know
+ * whether the money was taken; if it blindly resends, the card may be charged
+ * twice.
  *
- * Çözüm: her ödeme DENEMESİ için bir `Idempotency-Key` üretilir ve o denemenin
- * bütün gönderimleri AYNI anahtarı taşır. Sunucu anahtarı ilk gördüğünde işler,
- * sonrakilerde saklanan yanıtı döndürür.
+ * Solution: an `Idempotency-Key` is generated for each payment ATTEMPT and every
+ * submission of that attempt carries the SAME key. The server processes the key the
+ * first time it sees it and returns the stored response afterwards.
  *
- * "Deneme" nedir? Aynı rezervasyon için aynı kart bilgisiyle yapılan ödeme
- * girişimi. Kurallar bu dosyadadır ve başka hiçbir yerde anahtar üretilmez:
+ * What is an "attempt"? A try at paying for the same reservation with the same card
+ * details. The rules are in this file and no key is generated anywhere else:
  *
- *   1. Anahtar denemenin İLK gönderiminde bir kez üretilir (`nextAttempt`).
- *   2. Yeniden gönderimde (çift tıklama, ağ hatası, 503, "işlem sürüyor")
- *      form değişmediyse AYNI anahtar kullanılır; yalnızca sayaç artar.
- *   3. Kullanıcı kart bilgisini değiştirirse bu yeni bir denemedir: yeni anahtar.
- *      (Aynı anahtarı farklı gövdeyle göndermek sunucuda 422 `idempotency.key_reused` döner.)
- *   4. Deneme kesin bir yanıtla bitince (`outcomeOf` -> "new-key") anahtar
- *      bırakılır; ör. kart reddi (402) saklanan bir yanıttır, aynı anahtar hep
- *      aynı reddi döndürür.
+ *   1. The key is generated once, on the FIRST submission of the attempt (`nextAttempt`).
+ *   2. On a resubmission (double click, network error, 503, "payment in progress")
+ *      the SAME key is used if the form has not changed; only the counter goes up.
+ *   3. If the user changes the card details it is a new attempt: a new key.
+ *      (Sending the same key with a different body returns 422 `idempotency.key_reused` from the server.)
+ *   4. When the attempt ends with a definitive response (`outcomeOf` -> "new-key") the key
+ *      is dropped; e.g. a card decline (402) is a stored response, the same key always
+ *      returns the same decline.
  */
 
 import {
@@ -32,15 +32,15 @@ import {
 } from "@/lib/api";
 
 export type PaymentAttempt = {
-  /** `Idempotency-Key` başlığında giden değer. */
+  /** The value sent in the `Idempotency-Key` header. */
   key: string;
-  /** Anahtarın bağlı olduğu istek gövdesinin özeti; değişirse deneme de değişir. */
+  /** Fingerprint of the request body the key is bound to; if it changes, so does the attempt. */
   fingerprint: string;
-  /** Bu anahtarla kaç kez gönderildi (1 = ilk gönderim). Yalnızca gösterim için. */
+  /** How many times it was sent with this key (1 = first submission). For display only. */
   sends: number;
 };
 
-/** Gövdenin kararlı özeti. Kart numarasındaki boşluk ve tire fark yaratmaz (sunucu da atar). */
+/** Stable fingerprint of the body. Spaces and dashes in the card number make no difference (the server strips them too). */
 export function fingerprintOf(reservationId: string, body: PayReservationRequest): string {
   return JSON.stringify([
     reservationId,
@@ -53,8 +53,8 @@ export function fingerprintOf(reservationId: string, body: PayReservationRequest
 }
 
 /**
- * Gönderilecek isteğin denemesini verir: istek öncekiyle aynıysa AYNI
- * anahtar (sayaç artar), değilse yeni anahtar. Anahtarın üretildiği tek yer burasıdır.
+ * Returns the attempt for the request about to be sent: the SAME key if the request
+ * matches the previous one (the counter goes up), otherwise a new key. This is the only place the key is generated.
  */
 export function nextAttempt(
   current: PaymentAttempt | null,
@@ -69,23 +69,23 @@ export function nextAttempt(
 }
 
 /**
- * Bir ödeme hatasından sonra ne yapılacağı:
- *  - "same-key": sonuç bilinmiyor ya da istek hâlâ işleniyor. Anahtar KORUNUR;
- *    kullanıcı yeniden deneyince aynı anahtar gider, kart ikinci kez çekilmez.
- *  - "new-key": sunucu kesin yanıt verdi (ret, doğrulama, anahtar çakışması).
- *    Deneme bitti; sonraki gönderim yeni anahtar üretir.
- *  - "stale": rezervasyon artık ödenebilir değil (süresi doldu, zaten ödendi,
- *    iptal edildi). Ödeme formu kapanır, rezervasyon yeniden yüklenir.
+ * What to do after a payment error:
+ *  - "same-key": the outcome is unknown or the request is still being processed. The key is KEPT;
+ *    when the user retries the same key is sent and the card is not charged a second time.
+ *  - "new-key": the server gave a definitive response (decline, validation, key conflict).
+ *    The attempt is over; the next submission generates a new key.
+ *  - "stale": the reservation is no longer payable (expired, already paid,
+ *    cancelled). The payment form closes and the reservation is reloaded.
  */
 export type PaymentFailure = "same-key" | "new-key" | "stale";
 
 export function outcomeOf(err: unknown): PaymentFailure {
-  // ApiError olmayan hata (ör. kod hatası) için de en güvenli varsayım: istek gitmiş olabilir.
+  // The safest assumption for a non-ApiError error (e.g. a bug) too: the request may have gone out.
   if (!(err instanceof ApiError)) return "same-key";
 
   switch (err.code) {
-    case PAYMENT_ERROR.gatewayTimeout: // 503: tahsilat yapılmış da olabilir
-    case PAYMENT_ERROR.inProgress: // 409: ilk istek hâlâ çalışıyor
+    case PAYMENT_ERROR.gatewayTimeout: // 503: the charge may have gone through
+    case PAYMENT_ERROR.inProgress: // 409: the first request is still running
       return "same-key";
     case PAYMENT_ERROR.declined: // 402
     case PAYMENT_ERROR.keyReused: // 422
@@ -96,8 +96,8 @@ export function outcomeOf(err: unknown): PaymentFailure {
       return "stale";
   }
 
-  // Kodsuz hatalar: ağ hatası, 5xx ve 429'da isteğin sunucuya ulaşıp ulaşmadığı
-  // bilinmez; anahtar korunur. 4xx kesin yanıttır.
+  // Errors without a code: on a network error, 5xx and 429 it is unknown whether the request
+  // reached the server; the key is kept. A 4xx is a definitive response.
   if (err.kind === "network" || err.kind === "server" || err.kind === "rateLimited") {
     return "same-key";
   }

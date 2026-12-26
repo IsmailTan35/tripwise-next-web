@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { TicketCard } from "@/components/ui";
 
-/** Giriş ve kayıt sayfalarının ortak çerçevesi: bilet görünümlü kart. */
+/** Shared frame of the login and register pages: a ticket-styled card. */
 export function AuthCard({
   title,
   description,
@@ -10,7 +10,7 @@ export function AuthCard({
 }: {
   title: string;
   description: string;
-  /** Koçan: diğer sayfaya geçiş bağlantısı. */
+  /** Stub: the link to switch to the other page. */
   footer: ReactNode;
   children: ReactNode;
 }) {

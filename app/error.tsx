@@ -3,10 +3,10 @@
 import { ErrorState } from "@/components/ui";
 
 /**
- * Sayfa çizilirken yakalanmamış bir hata olursa kabuk ayakta kalır, içerik
- * yerine bu görünür. Next.js 16'da yeniden deneme işlevi `retry`dir (eski
- * `reset` yalnızca hata durumunu temizler, içeriği yeniden istemez);
- * `error` Error olmayabilir, ErrorState bunu kendisi daraltır.
+ * If an uncaught error occurs while a page renders, the shell stays up and this
+ * is shown instead of the content. In Next.js 16 the retry function is `retry` (the old
+ * `reset` only clears the error state, it does not re-request the content);
+ * `error` may not be an Error, ErrorState narrows it itself.
  */
 export default function RouteError({ error, retry }: { error: unknown; retry: () => void }) {
   return (

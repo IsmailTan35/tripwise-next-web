@@ -27,7 +27,7 @@ const STATUS_OPTIONS = (Object.keys(RESERVATION_STATUS) as ReservationStatus[]).
   label: RESERVATION_STATUS[value].label,
 }));
 
-/** Rezervasyon listesi (salt okunur): firma yöneticisi kendi firmasının, Admin hepsinin. */
+/** Reservation list (read-only): a company admin sees their own company's, Admin sees all. */
 export function ReservationsAdmin() {
   const scope = useCompanyScope();
   const [status, setStatus] = useState<ReservationStatus | "">("");

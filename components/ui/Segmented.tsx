@@ -1,6 +1,6 @@
 import { cn } from "@/lib/cn";
 
-/** Birkaç seçenekten birini seçen düğme grubu (radyo grubu davranışı). */
+/** Button group that picks one of a few options (radio group behavior). */
 export function Segmented<T extends string>({
   label,
   value,
@@ -8,7 +8,7 @@ export function Segmented<T extends string>({
   options,
   className,
 }: {
-  /** Ekran okuyucular için grup adı. */
+  /** Group name for screen readers. */
   label: string;
   value: T;
   onChange: (value: T) => void;

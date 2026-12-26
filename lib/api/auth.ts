@@ -1,21 +1,21 @@
-/** Kimlik uç noktaları: /api/auth/*. Oturum durumu için bkz. lib/auth. */
+/** Auth endpoints: /api/auth/*. For the session state see lib/auth. */
 
 import { api } from "./client";
 import type { Dto, Role } from "./types";
 
 /**
- * Şema `roles` alanını düz `string[]` bildirir; API yalnızca bu üç rolü
- * üretir (ROADMAP bölüm 5), arayüz de erişim kurallarını onlarla yazar.
+ * The schema declares `roles` as a plain `string[]`; the API only produces these
+ * three roles, and the UI writes its access rules with them.
  */
 export type User = Omit<Dto<"UserDto">, "roles"> & { roles: Role[] };
 
 /**
- * Giriş, kayıt ve yenileme yanıtı. Erişim belirteci 15 dakikalıktır
- * (`expiresAt`); yenileme belirteci her kullanımda değişir (rotation).
+ * Login, register and refresh response. The access token lasts 15 minutes
+ * (`expiresAt`); the refresh token changes on every use (rotation).
  */
 export type AuthResponse = Omit<Dto<"AuthResponse">, "user"> & { user: User };
 
-/** Şema istek alanlarını `string | null` bildirir; arayüz hep dolu gönderir. */
+/** The schema declares the request fields as `string | null`; the UI always sends them filled in. */
 export type LoginRequest = { [K in keyof Dto<"LoginRequest">]: string };
 export type RegisterRequest = { [K in keyof Dto<"RegisterRequest">]: string };
 
@@ -28,8 +28,8 @@ export function register(body: RegisterRequest): Promise<AuthResponse> {
 }
 
 /**
- * Sunucudaki yenileme belirtecini geçersiz kılar (204). Uç nokta kimlik
- * istemez; belirtecin kendisi yeterlidir, bu yüzden 401 yenilemesi de denenmez.
+ * Invalidates the refresh token on the server (204). The endpoint needs no
+ * authentication; the token itself is enough, so no 401 refresh is attempted either.
  */
 export function logout(refreshToken: string): Promise<void> {
   return api.post<void>("/api/auth/logout", { refreshToken }, { auth: false });

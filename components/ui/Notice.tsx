@@ -26,8 +26,8 @@ const ICONS: Record<NoticeTone, IconName> = {
 };
 
 /**
- * Sayfa içi kalıcı uyarı kutusu (Toast'tan farkı: kaybolmaz). Hata ve uyarı
- * tonları `role="alert"` ile, diğerleri `role="status"` ile duyurulur.
+ * Persistent in-page notice box (unlike Toast it does not disappear). The error and
+ * warning tones are announced with `role="alert"`, the others with `role="status"`.
  */
 export function Notice({
   tone = "info",
@@ -40,7 +40,7 @@ export function Notice({
   tone?: NoticeTone;
   title?: ReactNode;
   icon?: IconName;
-  /** Kutunun altındaki düğmeler. */
+  /** Buttons at the bottom of the box. */
   action?: ReactNode;
   className?: string;
   children?: ReactNode;

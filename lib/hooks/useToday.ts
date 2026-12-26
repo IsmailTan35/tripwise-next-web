@@ -6,9 +6,9 @@ import { todayIsoDay } from "@/lib/format";
 const subscribe = () => () => {};
 
 /**
- * İstanbul'da bugünün tarihi ("YYYY-AA-GG"). Sunucuda ve hydration sırasında
- * boş dize döner: sayfa derleme anında önceden üretildiği için oradaki "bugün"
- * eski kalırdı ve istemciyle uyuşmazdı.
+ * Today's date in Istanbul ("YYYY-MM-DD"). Returns an empty string on the server and
+ * during hydration: the page is prerendered at build time, so its "today"
+ * would be stale and would not match the client.
  */
 export function useToday(): string {
   return useSyncExternalStore(subscribe, todayIsoDay, () => "");

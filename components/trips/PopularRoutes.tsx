@@ -6,7 +6,7 @@ import { addDays } from "@/lib/format";
 import { useToday } from "@/lib/hooks/useToday";
 import { tripsHref } from "./search-params";
 
-/** Seed'de doğrudan seferi olan hatlar (API'nin örnek verisiyle uyumlu). */
+/** Lines that have a direct trip in the seed (in line with the API's sample data). */
 const ROUTES = [
   { origin: "İzmir", destination: "Ankara" },
   { origin: "İstanbul", destination: "Ankara" },
@@ -14,10 +14,10 @@ const ROUTES = [
   { origin: "Ankara", destination: "Adana" },
 ];
 
-/** Ana sayfadaki hazır aramalar: yarın için tek tıkla sefer listesi. */
+/** Ready-made searches on the home page: a trip list for tomorrow in one click. */
 export function PopularRoutes() {
   const today = useToday();
-  // Sunucuda "bugün" bilinmez (bkz. useToday); bağlantılar istemcide tamamlanır.
+  // "Today" is not known on the server (see useToday); the links are completed on the client.
   const date = today ? addDays(today, 1) : null;
 
   return (

@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Docker imajı için: .next/standalone altında kendi başına çalışan sunucu üretir.
+  // For the Docker image: produces a self-contained server under .next/standalone.
   output: "standalone",
   turbopack: {
     rules: {

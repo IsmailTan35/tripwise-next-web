@@ -7,8 +7,8 @@ import { CHAT_MESSAGE_MAX } from "@/lib/api";
 import { cn } from "@/lib/cn";
 
 /**
- * Mesaj girdisi: Enter gönderir, Shift+Enter satır atlar. Cevap beklenirken
- * (`busy`) gönder düğmesi "İptal" düğmesine döner; yazılan metin korunur.
+ * Message input: Enter sends, Shift+Enter inserts a line break. While waiting for an answer
+ * (`busy`) the send button turns into an "İptal" button; the typed text is kept.
  */
 export function Composer({
   onSend,
@@ -17,7 +17,7 @@ export function Composer({
   placeholder = "Asistana bir şey sorun…",
 }: {
   onSend: (text: string) => void;
-  /** Bekleyen isteği iptal eder. */
+  /** Aborts the pending request. */
   onCancel?: () => void;
   busy?: boolean;
   placeholder?: string;
@@ -48,7 +48,7 @@ export function Composer({
           placeholder={placeholder}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            // Türkçe klavyede birleşik tuş girişi (IME) sürerken Enter gönderme.
+            // Do not send on Enter while composition input (IME) is in progress on a Turkish keyboard.
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               submit();

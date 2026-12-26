@@ -1,7 +1,7 @@
 import { Icon } from "@/components/ui";
 import type { Source } from "@/lib/api";
 
-/** Politika cevabının dayandığı kaynaklar: belge başlığı, bölüm ve dosya adı. */
+/** The sources a policy answer is based on: document title, section and file name. */
 export function SourceList({ sources }: { sources: Source[] }) {
   return (
     <div className="flex w-full flex-col gap-1.5">

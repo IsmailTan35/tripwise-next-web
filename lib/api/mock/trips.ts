@@ -1,10 +1,10 @@
 /**
- * Sahte sefer üreteci. Aynı (nereden, nereye, tarih) üçlüsü her zaman aynı
- * seferleri üretir (sabit tohumlu sözde rastgele sayı); böylece sefer kimliği
- * sayfa yenilense de çözülebilir ve koltuk durumları tutarlı kalır.
+ * Mock trip generator. The same (origin, destination, date) triple always yields
+ * the same trips (fixed-seed pseudo-random numbers); so a trip id can still be
+ * resolved after a page reload and seat states stay consistent.
  *
- * ROADMAP'teki söz: İzmir–Ankara hattında her gün bir akşam seferi ve 500 TL
- * altı en az bir seçenek bulunur.
+ * The promise of the sample data: the İzmir–Ankara line has an evening trip every day
+ * and at least one option under 500 TL.
  */
 
 import { CITIES } from "@/lib/cities";
@@ -12,10 +12,10 @@ import { addDays, todayIsoDay } from "@/lib/format";
 import type { BusLayout, TimeWindow, TripDetail, TripSeat, TripSummary } from "../trips";
 import { durationBetween, MOCK_COMPANIES, MOCK_STATIONS } from "./data";
 
-/** Seed'in kapsadığı gün sayısı (bugünden itibaren). */
+/** Number of days the seed covers (starting today). */
 const HORIZON_DAYS = 30;
 
-/** Metinden 32 bitlik tohum (FNV-1a). */
+/** 32-bit seed from a string (FNV-1a). */
 function hash(text: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
@@ -25,7 +25,7 @@ function hash(text: string): number {
   return h >>> 0;
 }
 
-/** mulberry32: küçük, hızlı, tohumlu üreteç. 0–1 arası sayı döndürür. */
+/** mulberry32: a small, fast, seeded generator. Returns a number between 0 and 1. */
 function rng(seed: number): () => number {
   let a = seed;
   return () => {
@@ -36,7 +36,7 @@ function rng(seed: number): () => number {
   };
 }
 
-/** Günün kalkış saatleri (Europe/Istanbul); her hat bunların bir alt kümesini kullanır. */
+/** Departure times of the day (Europe/Istanbul); each line uses a subset of them. */
 const SLOTS = [
   "00:30", "02:00", "06:30", "07:30", "08:30", "09:30", "10:30", "12:00",
   "13:30", "15:00", "16:30", "18:00", "19:30", "20:30", "21:30", "22:30", "23:30",
@@ -57,7 +57,7 @@ function buildSeats(layout: BusLayout, basePrice: number, random: () => number):
   for (let row = 1; row <= rows; row++) {
     for (let col = 0; col < perRow; col++) {
       const number = (row - 1) * perRow + col + 1;
-      // 2+1: [tekli] koridor [koridor yanı][cam];  2+2: [cam][koridor yanı] koridor [koridor yanı][cam]
+      // 2+1: [single] aisle [aisle seat][window];  2+2: [window][aisle seat] aisle [aisle seat][window]
       const isSingle = layout === "2+1" && col === 0;
       const isWindow = layout === "2+1" ? col !== 1 : col === 0 || col === 3;
       const roll = random();
@@ -70,7 +70,7 @@ function buildSeats(layout: BusLayout, basePrice: number, random: () => number):
         isWindow,
         isSingle,
         status: roll < fill ? "Sold" : roll < fill + 0.04 ? "Held" : "Available",
-        // Tekli koltuk biraz daha pahalı: koltuk bazında fiyat farkını göstermek için.
+        // The single seat costs a bit more: to demonstrate per-seat price differences.
         price: isSingle ? basePrice + 50 : basePrice,
       });
     }
@@ -82,7 +82,7 @@ type GeneratedTrip = { trip: TripDetail; seats: TripSeat[]; localHour: number };
 
 const cache = new Map<string, GeneratedTrip[]>();
 
-/** Bir hattın bir gündeki tüm seferleri, kalkış saatine göre sıralı. */
+/** All trips of a line on one day, sorted by departure time. */
 export function tripsFor(origin: string, destination: string, date: string): GeneratedTrip[] {
   const o = CITIES.indexOf(origin as (typeof CITIES)[number]);
   const d = CITIES.indexOf(destination as (typeof CITIES)[number]);
@@ -99,7 +99,7 @@ export function tripsFor(origin: string, destination: string, date: string): Gen
   const count = 8 + Math.floor(random() * 6);
   const slots = [...SLOTS].sort(() => random() - 0.5).slice(0, count).sort();
   const izmirAnkara = origin === "İzmir" && destination === "Ankara";
-  // Sözü tutan sefer: akşam kalkışlı ve 500 TL altı.
+  // The trip that keeps the promise: evening departure and under 500 TL.
   if (izmirAnkara && !slots.includes("20:30")) slots[slots.length - 1] = "20:30";
   slots.sort();
 
@@ -114,7 +114,7 @@ export function tripsFor(origin: string, destination: string, date: string): Gen
       ? 470
       : Math.round((duration * 1.15 + variance + (layout === "2+1" ? 90 : 0)) / 10) * 10;
     const tripDuration = duration + Math.round((random() * 40 - 10) / 5) * 5;
-    // Türkiye yıl boyu UTC+3'tür; yerel saati sabit farkla UTC'ye çeviririz.
+    // Turkey is UTC+3 all year round; we convert local time to UTC with a fixed offset.
     const departure = new Date(`${date}T${slot}:00+03:00`);
     const arrival = new Date(departure.getTime() + tripDuration * 60_000);
     const seats = buildSeats(layout, basePrice, random);
@@ -153,7 +153,7 @@ export function tripsFor(origin: string, destination: string, date: string): Gen
   return trips;
 }
 
-/** "t-21-20261227-03" kimliğinden seferi yeniden üretir. */
+/** Regenerates the trip from an id like "t-21-20261227-03". */
 export function findTrip(id: string): GeneratedTrip | null {
   const match = /^t-(\d)(\d)-(\d{4})(\d{2})(\d{2})-(\d{2})$/.exec(id);
   if (!match) return null;
@@ -162,7 +162,7 @@ export function findTrip(id: string): GeneratedTrip | null {
   return trips.find((item) => item.trip.id === id) ?? null;
 }
 
-/** Arama sonucu özet döner: ayrıntıya özgü alanlar (status, stops) çıkarılır. */
+/** The search result returns a summary: detail-only fields (status, stops) are dropped. */
 export function toSummary(trip: TripDetail): TripSummary {
   const summary: Partial<TripDetail> = { ...trip };
   delete summary.status;

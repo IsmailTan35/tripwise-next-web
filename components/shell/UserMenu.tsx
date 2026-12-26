@@ -10,12 +10,12 @@ const ROLE_LABELS = {
   Admin: "Yönetici",
 } as const;
 
-/** Oturum durumuna göre: giriş/kayıt bağlantıları ya da kullanıcı adı ve çıkış. */
+/** Depending on the session state: login/register links or the user name and sign-out. */
 export function UserMenu({
   layout = "inline",
   onNavigate,
 }: {
-  /** "inline": üst çubuk; "stacked": açılır menü. */
+  /** "inline": top bar; "stacked": drawer menu. */
   layout?: "inline" | "stacked";
   onNavigate?: () => void;
 }) {
@@ -46,7 +46,7 @@ export function UserMenu({
   const handleLogout = async () => {
     await logout();
     onNavigate?.();
-    // Korumalı bir sayfadaysa ana sayfaya dönüşü RouteGuard yapar.
+    // On a protected page, RouteGuard handles the return to the home page.
     toast({ title: "Çıkış yapıldı", tone: "ok" });
   };
 

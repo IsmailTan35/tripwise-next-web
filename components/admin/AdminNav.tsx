@@ -13,7 +13,7 @@ const TABS: ReadonlyArray<{ href: string; label: string; icon: IconName }> = [
   { href: "/admin/routes", label: "Güzergâhlar", icon: "swap" },
 ];
 
-/** Yönetim bölümünün sekmeleri; erişim kuralı lib/nav.ts'teki "/admin" satırından devralınır. */
+/** Tabs of the admin section; the access rule is inherited from the "/admin" entry in lib/nav.ts. */
 export function AdminNav() {
   const pathname = usePathname();
   return (

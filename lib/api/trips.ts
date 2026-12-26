@@ -1,25 +1,25 @@
-/** Katalog uç noktaları: duraklar, firmalar, sefer arama, sefer ayrıntısı, koltuklar. */
+/** Catalog endpoints: stations, companies, trip search, trip detail, seats. */
 
 import { api } from "./client";
 import type { Dto, IsoDay, Paged, PageQuery } from "./types";
 
 export type Station = Dto<"StationDto">;
 
-/** `slug` arama süzgecinde ve asistan araçlarında kullanılır: "poyraz", "ege-yildizi", "bozkir". */
+/** `slug` is used in the search filter and in the assistant tools: "poyraz", "ege-yildizi", "bozkir". */
 export type Company = Dto<"CompanyDto">;
 
 /**
- * Koltuk düzeni. Şema düz `string` bildirir; seed yalnızca bu ikisini üretir.
- * Koltuk haritası düzeni koltukların `column` alanından çizer, bu değer
- * yalnızca etiket olarak kullanılır.
+ * Seat layout. The schema declares a plain `string`; the seed only produces these two.
+ * The seat map draws the layout from the seats' `column` field, this value
+ * is used only as a label.
  */
 export type BusLayout = "2+1" | "2+2";
 
 /**
- * Kalkış saatine göre zaman dilimi (Europe/Istanbul). Şema değerleri büyük
- * harfle bildirir ("Evening"); API sorgu dizesinde büyük/küçük harfe bakmaz ve
- * arayüzün adresleri (`?timeWindow=evening`) küçük harf kullanır, bu yüzden
- * bu tip elle yazılıdır.
+ * Time window by departure time (Europe/Istanbul). The schema declares the values
+ * capitalized ("Evening"); the API ignores case in the query string and the
+ * UI's URLs (`?timeWindow=evening`) use lowercase, which is why
+ * this type is hand-written.
  */
 export type TimeWindow = "morning" | "afternoon" | "evening" | "night";
 
@@ -36,34 +36,34 @@ export const TIME_WINDOWS: ReadonlyArray<{ value: TimeWindow; label: string; hou
 
 export type TripStop = Dto<"TripStopDto">;
 
-/** Güzergâhtaki bir durak ve oraya varış zamanı (ilk durakta kalkış zamanı). */
+/** A stop on the route and the arrival time there (departure time for the first stop). */
 export type TripRouteStop = Dto<"TripRouteStopDto">;
 
-/** Arama sonucundaki sefer. `price` taban fiyattır (TRY); zamanlar UTC ISO. */
+/** A trip in the search results. `price` is the base price (TRY); times are UTC ISO. */
 export type TripSummary = Omit<Dto<"TripSummaryDto">, "busLayout"> & { busLayout: BusLayout };
 
 export type TripDetail = Omit<Dto<"TripDetailDto">, "busLayout"> & { busLayout: BusLayout };
 
 /**
- * Bir seferdeki koltuğun durumu (TripSeat + fiziksel Seat bilgisi).
- * `row` önden arkaya, `column` soldan sağa 1'den başlar; 2+1 düzeninde
- * 1. sütun tekli koltuktur. `price` koltuğa özgüdür (tekli koltuk daha pahalı olabilir).
+ * The state of a seat on a trip (TripSeat + the physical Seat info).
+ * `row` counts front to back and `column` left to right, both from 1; in the 2+1 layout
+ * column 1 is the single seat. `price` is per seat (a single seat may cost more).
  */
 export type TripSeat = Dto<"TripSeatDto">;
 
 export type TripSearchQuery = PageQuery & {
-  /** Şehir adı, ör. "İzmir"; API büyük/küçük harf ve aksan duyarsız eşleştirir. */
+  /** City name, e.g. "İzmir"; the API matches case- and accent-insensitively. */
   origin: string;
   destination: string;
   date: IsoDay;
   timeWindow?: TimeWindow;
-  /** Sınır değeri içerir (≤). */
+  /** Inclusive of the limit value (≤). */
   maxPrice?: number;
-  /** Firma kısa adı (slug). */
+  /** Company short name (slug). */
   company?: string;
 };
 
-/** Sözlük listeleri sayfalı döner; tek istekte hepsini almak için API'nin üst sınırı. */
+/** Lookup lists come back paged; the API's upper limit, to fetch them all in one request. */
 const ALL = 100;
 
 export async function listStations(signal?: AbortSignal): Promise<Station[]> {
@@ -71,7 +71,7 @@ export async function listStations(signal?: AbortSignal): Promise<Station[]> {
   return page.items;
 }
 
-/** Durak listesindeki şehirler, yinelenmeden ve Türkçe alfabe sırasıyla. */
+/** The cities in the station list, deduplicated and in Turkish alphabetical order. */
 export async function listCities(signal?: AbortSignal): Promise<string[]> {
   const stations = await listStations(signal);
   return [...new Set(stations.map((station) => station.city))].sort((a, b) =>
@@ -95,7 +95,7 @@ export function getTrip(id: string, signal?: AbortSignal): Promise<TripDetail> {
   return api.get<TripDetail>(`/api/trips/${encodeURIComponent(id)}`, { signal });
 }
 
-/** Koltuklar düz dizi döner (sayfalama yok), numaraya göre sıralı. */
+/** Seats come back as a flat array (no paging), sorted by number. */
 export function listTripSeats(id: string, signal?: AbortSignal): Promise<TripSeat[]> {
   return api.get<TripSeat[]>(`/api/trips/${encodeURIComponent(id)}/seats`, { signal });
 }

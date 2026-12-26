@@ -1,155 +1,172 @@
 # tripwise-next-web
 
-TripWise'ın arayüzü: otobüs seferi arama, koltuk seçimi, rezervasyon ve (sahte) ödeme, biletlerim, AI seyahat asistanı ve firma yönetimi.
+The web client of TripWise: bus trip search, seat selection, reservation and (mock) payment, my tickets, an AI travel assistant and company administration.
 
-Bütün ekranlar gerçek API'ye bağlıdır: giriş ve kayıt, sefer arama, koltuk haritası, rezervasyon (koltuk tutma, yolcu bilgileri, ödeme), biletlerim (liste, ayrıntı, iade tutarı gösterilerek iptal), asistan sohbeti ve yönetim (sefer yönetimi, doluluk raporu, rezervasyon, otobüs ve güzergâh listeleri). Ödeme sahtedir: API gerçek bir ödeme sağlayıcısına bağlı değildir, ekranda test kartları listelenir. Next.js 16 (App Router), React 19, TypeScript (strict), Tailwind CSS 4.
+Every screen is wired to the real API: login and registration, trip search, seat map, reservation (seat hold, passenger details, payment), my tickets (list, detail, cancellation with the refund amount shown first), assistant chat and administration (trip management, occupancy report, reservation, bus and route lists). Payment is mocked: the API is not connected to a real payment provider, and the screen lists test cards. Next.js 16 (App Router), React 19, TypeScript (strict), Tailwind CSS 4.
 
-## Ekranlar
+**Interface language.** The user interface is in Turkish. This is a product decision: TripWise targets Turkish users, so labels, messages, validation errors and sample data are Turkish, and dates, times and prices are formatted for `tr-TR` in the Europe/Istanbul time zone. Code, comments and this documentation are in English. UI strings quoted below are given in Turkish with an English gloss in parentheses.
+
+## Screens
 
 | | |
 |---|---|
-| Sefer arama sonuçları ![Sefer arama sonuçları](docs/screenshots/search-results.jpg) | Koltuk haritası ![Koltuk haritası](docs/screenshots/seat-map.jpg) |
-| Ödeme (sahte ödeme uyarısı, test kartları, geri sayım) ![Ödeme](docs/screenshots/payment.jpg) | Bilet (PNR ve bilet numaraları) ![Bilet](docs/screenshots/ticket.jpg) |
-| Asistan sohbeti (araç çağrısı görünür) ![Asistan sohbeti](docs/screenshots/assistant-chat.jpg) | Doluluk raporu ![Doluluk raporu](docs/screenshots/occupancy-report.jpg) |
-| Asistanın onay kartı (taslak, kalan süre, "Onayla") ![Onay kartı](docs/screenshots/assistant-draft-card.jpg) | |
+| Trip search results ![Trip search results](docs/screenshots/search-results.jpg) | Seat map ![Seat map](docs/screenshots/seat-map.jpg) |
+| Payment (mock payment notice, test cards, countdown) ![Payment](docs/screenshots/payment.jpg) | Ticket (PNR and ticket numbers) ![Ticket](docs/screenshots/ticket.jpg) |
+| Assistant chat (tool call visible) ![Assistant chat](docs/screenshots/assistant-chat.jpg) | Occupancy report ![Occupancy report](docs/screenshots/occupancy-report.jpg) |
+| Assistant confirmation card (draft, time left, "Onayla") ![Confirmation card](docs/screenshots/assistant-draft-card.jpg) | |
 
-## Akışlar
+## Flows
 
-### Rezervasyon ve ödeme
+### Reservation and payment
 
-1. Koltuk haritasında "Rezervasyona devam et" `POST /api/reservations` çağırır; API koltukları 10 dakika tutar ve taslak döner. Koltuk o arada alınmışsa (409) harita yenilenir ve hangi koltuğun gittiği yazılır.
-2. `/checkout/{id}` sayfası adımı **rezervasyonun API'deki durumundan** türetir (Draft: yolcu bilgileri, PendingPayment: ödeme, Confirmed: bilet, Expired/Cancelled: süre doldu). Sayfa yenilense de kullanıcı doğru adımda kalır. Geri sayım `expiresAt` alanından hesaplanır; süre dolunca aramaya dönüş sunulur.
-3. Ödeme `Idempotency-Key` başlığı ister. Anahtarın yaşam döngüsü tek dosyadadır: `components/booking/payment-attempt.ts`. Bir **ödeme denemesi** (rezervasyon + kart gövdesi) için anahtar bir kez üretilir; çift tıklama, ağ hatası, 503 ve 409 "işlem sürüyor" yanıtlarında **aynı anahtar** yeniden gönderilir, böylece para iki kez çekilmez. Kesin yanıtta (402 ret, 422) ya da kart bilgisi değişince yeni deneme, yani yeni anahtar başlar. Ekran anahtarın ilk sekiz karakterini ve kaçıncı gönderim olduğunu gösterir.
-4. 402 (ret), 503 (sağlayıcı yanıt vermedi) ve 409 (işlem sürüyor) ayrı uyarılarla gösterilir.
+1. On the seat map, "Rezervasyona devam et" (Continue to reservation) calls `POST /api/reservations`; the API holds the seats for 10 minutes and returns a draft. If a seat was taken in the meantime (409), the map is refreshed and the page says which seat is gone.
+2. The `/checkout/{id}` page derives the step **from the reservation's state in the API** (Draft: passenger details, PendingPayment: payment, Confirmed: ticket, Expired/Cancelled: hold expired). The user stays on the right step even after a page reload. The countdown is computed from the `expiresAt` field; when it runs out the page offers a way back to search.
+3. Payment requires an `Idempotency-Key` header. The key's lifecycle lives in a single file: `components/booking/payment-attempt.ts`. The key is generated once per **payment attempt** (reservation + card body); on a double click, a network error, a 503 and a 409 "payment in progress" response the **same key** is sent again, so the money is not taken twice. A definitive response (402 decline, 422) or a change to the card details starts a new attempt, that is, a new key. The screen shows the first eight characters of the key and which submission this is.
+4. 402 (declined), 503 (the provider did not respond) and 409 (payment in progress) are each shown with their own notice.
 
-### Asistan
+### Assistant
 
-`POST /api/assistant/chat` birkaç saniyeden birkaç dakikaya kadar sürebilir: bekleme balonu geçen süreyi sayar, istek iptal edilebilir, 240 saniyede (`NEXT_PUBLIC_ASSISTANT_TIMEOUT_SECONDS`) istemci zaman aşımı mesajı çıkar. API model çağrısını kendi tarafında keserse (503) "Model şu an yanıt vermedi" uyarısı ve aynı mesajı yeniden gönderme düğmesi gösterilir. Cevabın üstünde araç çağrıları (ad, parametre özeti), altında politika kaynakları (belge, bölüm) listelenir. Sefer araması yapılan cevaplarda bağlantı, araç çağrısının parametrelerinden kurulur. Sohbet kimliği URL'de durur (`?c=`), sayfa yenilenince geçmiş yüklenir.
+A typical question looks like "Yarın akşam İzmir'den Ankara'ya 500 TL altı, cam kenarı" (tomorrow evening from İzmir to Ankara, under 500 TL, window seat).
 
-Asistan koltuk ayırırsa (`create_reservation_draft`) yanıttaki `drafts[]` her taslak için bir onay kartı taşır; `DraftReservationCard` bunu sefer, koltuklar, tutar ve kalan süreyle çizer. "Onayla" kullanıcıyı yukarıdaki yolcu ve ödeme adımlarına götürür; yolcu bilgileri `POST /api/assistant/drafts/{id}/confirm` ile gider. Ödemeyi her zaman kullanıcı yapar; arayüz asistanın metninden hiçbir işlem tetiklemez. Kart konuşma geçmişinden de geri gelir ve taslağın güncel durumunu okur: onaylanmış, ödenmiş, iptal edilmiş ya da süresi dolmuş taslakta "Onayla" düğmesi çıkmaz. Kartın veri biçimi tek yerdedir: `lib/api/assistant.ts` içindeki `AssistantDraft` (şemadaki `AssistantDraftCardDto`).
+`POST /api/assistant/chat` can take from a few seconds to a few minutes: the pending bubble counts the elapsed time, the request can be cancelled, and after 240 seconds (`NEXT_PUBLIC_ASSISTANT_TIMEOUT_SECONDS`) the client shows a timeout message. If the API cuts the model call off on its side (503), a "Model şu an yanıt vermedi" (The model did not respond just now) notice and a button to resend the same message are shown. Tool calls (name, parameter summary) are listed above the answer, policy sources (document, section) below it. For answers that ran a trip search, the link is built from the parameters of the tool call. The conversation id lives in the URL (`?c=`); the history is loaded when the page is reloaded.
 
-API'nin çıktı denetimi devreye girerse (`guardrails[]` dolu; ör. model olmamış bir ödemeyi söylediğinde) mesajın altında sabit metinli bir uyarı gösterilir.
+If the assistant reserves seats (`create_reservation_draft`), `drafts[]` in the response carries a confirmation card for each draft; `DraftReservationCard` renders it with the trip, the seats, the amount and the time left. "Onayla" (Confirm) takes the user to the passenger and payment steps above; the passenger details are sent with `POST /api/assistant/drafts/{id}/confirm`. The user always makes the payment; the UI never triggers an action from the assistant's text. The card also comes back from the conversation history and reads the current state of the draft: for a draft that is confirmed, paid, cancelled or expired the "Onayla" button is not shown. The card's data shape lives in one place: `AssistantDraft` in `lib/api/assistant.ts` (`AssistantDraftCardDto` in the schema).
 
-### Yönetim
+If the API's output check kicks in (`guardrails[]` is not empty; for example when the model claims a payment that did not happen), a notice with fixed text is shown under the message.
 
-Firma yöneticisi yalnızca kendi firmasını, Admin firma seçerek hepsini görür. Sefer güncelleme isteğinde `rowVersion` gönderilir; kayıt o arada değişmişse (409) form "kayıt başka biri tarafından değişti" uyarısını ve "Güncel kaydı yükle" düğmesini gösterir. Doluluk raporu tarih aralığı alır (en çok 366 gün); çubuk grafik kütüphanesiz, CSS ile çizilir ve aynı veri tabloda da durur. Otobüs ve güzergâh ekranları şimdilik salt okunur listedir.
+### Administration
 
-API ayrı bir repodadır (`tripwise-api`, .NET 10) ve `http://localhost:5080` adresinde çalışır. Arayüz **3100** portunu kullanır.
+A company admin sees only their own company; Admin sees all of them and can filter by company. A trip update request sends `rowVersion`; if the record changed in the meantime (409), the form shows the "Kayıt başka biri tarafından değiştirildi" (The record was changed by someone else) notice and a "Güncel kaydı yükle" (Load the current record) button. The occupancy report takes a date range (at most 366 days); the bar chart is drawn with CSS, without a library, and the same data is also shown in a table. The reservation, bus and route screens are read-only lists for now.
 
-## Çalıştırma
+The API lives in a separate repository (`tripwise-api`, .NET 10) and runs at `http://localhost:5080`. The web client uses port **3100**.
 
-Gereken: Node 22.
+## Running
+
+Requires Node 22 or later.
 
 ```powershell
 npm install
+```
+
+```powershell
 Copy-Item .env.example .env.local
+```
+
+```powershell
 npm run dev
 ```
 
-Arayüz `http://localhost:3100` adresinde açılır.
+The web client opens at `http://localhost:3100`.
 
-| Komut | Ne yapar |
+| Command | What it does |
 |---|---|
-| `npm run dev` | Geliştirme sunucusu (3100) |
-| `npm run build` | Üretim derlemesi (`.next/standalone`) |
-| `npm run start` | Derlenmiş uygulamayı 3100'de çalıştırır |
+| `npm run dev` | Development server (3100) |
+| `npm run build` | Production build (`.next/standalone`) |
+| `npm run start` | Serves the production build on 3100 with `next start` |
 | `npm run lint` | ESLint |
-| `npm run typecheck` | Rota tiplerini üretir ve `tsc --noEmit` çalıştırır |
-| `npm run gen:api` | API'nin OpenAPI belgesinden TypeScript tipleri üretir (aşağıda) |
+| `npm run typecheck` | Generates route types and runs `tsc --noEmit` |
+| `npm run gen:api` | Generates TypeScript types from the API's OpenAPI document (see below) |
 
-### Ortam değişkenleri
+### Environment variables
 
-| Değişken | Varsayılan | Açıklama |
+| Variable | Default | Description |
 |---|---|---|
-| `NEXT_PUBLIC_API_URL` | `http://localhost:5080` | API'nin tarayıcıdan erişilen adresi |
-| `NEXT_PUBLIC_API_MOCK` | boş (gerçek API) | `1` ise istekler API yerine sahte veri katmanına gider |
-| `NEXT_PUBLIC_ASSISTANT_TIMEOUT_SECONDS` | `240` | Tarayıcının bir asistan cevabını en fazla kaç saniye bekleyeceği |
+| `NEXT_PUBLIC_API_URL` | `http://localhost:5080` | Address of the API as reached from the browser |
+| `NEXT_PUBLIC_API_MOCK` | empty (real API) | When `1`, requests go to the mock data layer instead of the API |
+| `NEXT_PUBLIC_ASSISTANT_TIMEOUT_SECONDS` | `240` | Maximum number of seconds the browser waits for one assistant answer |
 
-Hepsi `NEXT_PUBLIC_` olduğu için **derleme sırasında** pakete gömülür; değiştirince sunucuyu yeniden başlatın (Docker'da `--build-arg`).
+All of them are `NEXT_PUBLIC_`, so they are inlined into the bundle **at build time**; restart the server after changing them (with Docker, use `--build-arg`).
 
-### API olmadan çalışma (sahte veri kipi)
+### Running without the API (mock data mode)
 
-`.env.local` içine `NEXT_PUBLIC_API_MOCK=1` yazın ya da tek seferlik:
+Put `NEXT_PUBLIC_API_MOCK=1` in `.env.local`, or for a single run:
 
 ```powershell
 $env:NEXT_PUBLIC_API_MOCK = "1"; npm run dev
 ```
 
-Sahte katman (`lib/api/mock/`) istemci katmanının **arkasında** durur: `fetch` yerine geçer ve gerçek `Response` döndürür. Sayfalar, oturum sağlayıcısı, 401 yenilemesi ve hata çevirisi farkı bilmez. Kapsamı: sağlık, giriş/kayıt/yenileme/çıkış/`me`, duraklar, firmalar, sefer arama, sefer ayrıntısı, koltuk listesi. Diğer uç noktalar (rezervasyon, ödeme, asistan, yönetim) 404 `ProblemDetails` döner; bu ekranlar sahte kipte hata durumunu gösterir, denemek için gerçek API gerekir. Yanıt biçimleri gerçek API'yle aynı tiplerden derlenir; veri ise farklıdır (her hatta sefer vardır, koltukların bir kısmı dolu gelir). Veri, ROADMAP'teki örnek evrene uyar (üç firma, sekiz şehir, 30 günlük sefer, İzmir–Ankara'da her akşam 500 TL altı bir sefer) ve sabit tohumla üretildiği için her yüklemede aynıdır.
+The mock layer (`lib/api/mock/`) sits **behind** the client layer: it replaces `fetch` and returns a real `Response`. Pages, the session provider, the 401 refresh and the error conversion cannot tell the difference. Its scope: health, login/register/refresh/logout/`me`, stations, companies, trip search, trip detail, seat list. The other endpoints (reservation, payment, assistant, administration) return a 404 `ProblemDetails`; those screens show their error state in mock mode, and trying them requires the real API. The response shapes are compiled from the same types as the real API; the data is different (every line has trips, some of the seats come back taken). The data follows the project's sample universe (three companies, eight cities, 30 days of trips, a trip under 500 TL every evening from İzmir to Ankara) and is generated with a fixed seed, so it is the same on every load.
 
-Deneme hesapları (yalnızca sahte kipte; giriş sayfası tek tıkla doldurur): `yolcu@tripwise.test`, `firma@tripwise.test`, `admin@tripwise.test`. Parola `lib/api/mock/data.ts` içindeki `MOCK_PASSWORD` sabitidir.
+Demo accounts (mock mode only; the login page fills them in with one click): `yolcu@tripwise.test`, `firma@tripwise.test`, `admin@tripwise.test`. The password is the `MOCK_PASSWORD` constant in `lib/api/mock/data.ts`.
 
-Sahte kip kapalıyken API'ye ulaşılamazsa sayfalar çökmez: kabukta kırmızı bir "API'ye ulaşılamıyor" şeridi, veri bekleyen bölümde de aynı başlıkta bir hata durumu ve "Yeniden dene" düğmesi görünür. API geri gelince şerit kendiliğinden kalkar.
+With mock mode off, pages do not crash when the API is unreachable: the shell shows a red "API'ye ulaşılamıyor" (The API is unreachable) banner, and the section waiting for data shows an error state with the same title and a "Yeniden dene" (Try again) button. When the API comes back the banner goes away by itself.
 
 ### Docker
 
 ```powershell
 docker build -t tripwise-next-web .
+```
+
+```powershell
 docker run --rm -p 3100:3100 tripwise-next-web
 ```
 
-Çok aşamalı derleme, `output: "standalone"` çıktısını `node:22-slim` üzerinde `node` kullanıcısıyla çalıştırır. Compose tanımı bu repoda değil, `tripwise-api/docker-compose.yml` içindedir.
+The multi-stage build runs the `output: "standalone"` output on `node:22-slim` as the `node` user. The Compose definition is not in this repository; it is in `tripwise-api/docker-compose.yml`.
 
-## Klasör yapısı
+## Folder structure
 
 ```
-app/                      Rotalar. Sayfa dosyaları incedir: başlık + ilgili görünüm bileşeni.
-  layout.tsx              Yazı tipleri, tema betiği, AppShell
-  globals.css             Tasarım belirteçleri (renk, yazı, boşluk, köşe) ve .ticket-* stilleri
-  page.tsx                Ana sayfa: sefer arama formu
-  trips/                  Sonuç listesi (/trips?origin=..) ve koltuk seçimi (/trips/[id])
-  checkout/[id]/          Rezervasyonu tamamlama: yolcu bilgileri ve ödeme
-  login/ register/        Giriş ve kayıt
-  tickets/                Biletlerim (liste) ve bilet ayrıntısı (/tickets/[id])
-  assistant/              Asistan sohbeti
-  admin/                  Yönetim: seferler, occupancy/, reservations/, buses/, routes/
+app/                      Routes. Page files are thin: a title + the matching view component.
+  layout.tsx              Fonts, theme script, AppShell
+  globals.css             Design tokens (color, type, spacing, radius) and the .ticket-* styles
+  page.tsx                Home page: trip search form and popular routes
+  error.tsx, not-found.tsx  Error and 404 pages
+  trips/                  Result list (/trips?origin=..) and seat selection (/trips/[id])
+  checkout/[id]/          Checkout: passenger details and payment
+  login/ register/        Login and registration
+  tickets/                My tickets (list) and ticket detail (/tickets/[id])
+  assistant/              Assistant chat
+  admin/                  Administration: trips, occupancy/, reservations/, buses/, routes/
 components/
-  ui/                     Ortak bileşenler: Button, Field/Input/Select, DatePicker, Card/TicketCard,
+  ui/                     Shared components: Button, Field/Input/Select, DatePicker, Card/TicketCard,
                           Badge, Table, Pagination, Dialog, Toast, EmptyState, ErrorState, Skeleton ...
-  shell/                  AppShell (üst gezinme), RouteGuard, UserMenu, ThemeToggle, ApiStatusBanner, Page
-  auth/                   LoginForm, RegisterForm
-  trips/                  SearchForm, TripResults, TripFilters, TripCard, SeatMap, TripDetailView
-  booking/                CheckoutView, PassengerStep, PaymentStep,
-                          payment-attempt.ts (Idempotency-Key yaşam döngüsü)
-  tickets/                TicketList, TicketDetail (iade tutarı ve iptal)
+  shell/                  AppShell (top navigation), RouteGuard, UserMenu, ThemeToggle, ApiStatusBanner, Page
+  auth/                   LoginForm, RegisterForm, AuthCard
+  trips/                  SearchForm, PopularRoutes, TripResults, TripFilters, TripCard, SeatMap,
+                          TripDetailView, search-params.ts (search state <-> URL)
+  booking/                CheckoutView, PassengerStep, PaymentStep, reservation-ui.tsx,
+                          payment-attempt.ts (Idempotency-Key lifecycle)
+  tickets/                TicketList, TicketDetail (refund amount and cancellation)
   assistant/              AssistantChat, MessageBubble, ToolCallIndicator, SourceList,
                           DraftReservationCard, Composer
-  admin/                  TripsAdmin, TripFormDialog, OccupancyReport, ReservationsAdmin, FleetLists
+  admin/                  AdminNav, CompanyScope, TripsAdmin, TripFormDialog, OccupancyReport,
+                          ReservationsAdmin, FleetLists
 lib/
-  nav.ts                  ROTA TABLOSU: gezinme öğeleri ve erişim kuralları tek yerde
-  api/                    Tipli API istemcisi (aşağıda)
-  auth/                   AuthProvider ve useAuth
-  hooks/                  useApiQuery (GET isteğini bileşene bağlar), useToday, useNow (geri sayım)
-  format.ts               Saat/tarih (Europe/Istanbul), para, süre biçimleri
-  validation.ts           Form doğrulama yardımcıları
+  nav.ts                  ROUTE TABLE: navigation items and access rules in one place
+  api/                    Typed API client (see below)
+  auth/                   AuthProvider and useAuth
+  hooks/                  useApiQuery (binds a GET request to a component), useToday, useNow (countdown)
+  format.ts               Time/date (Europe/Istanbul), money and duration formats
+  validation.ts           Form validation helpers
   theme.ts, cn.ts
-  cities.ts               Yalnızca sahte veri katmanı kullanır; arayüz şehirleri API'den alır
+  cities.ts               Used only by the mock data layer; the UI gets cities from the API
 ```
 
-### Tasarım dili
+### Design language
 
-Görsel fikir basılı otobüs biletidir: sıcak kâğıt zemin, mürekkep rengi yazı, **kiremit** birincil eylem rengi (`accent`), **petrol** güzergâh/bilgi/seçili durum rengi (`route`). Saat, fiyat, koltuk numarası ve tarih gibi "bilet verisi" eş aralıklı yazı tipiyle basılır; sefer kartları çentikli, kesik çizgili bilet koçanıdır (`TicketCard`).
+The visual idea is a printed bus ticket: a warm paper background, ink-colored text, **brick red** as the primary action color (`accent`) and **teal** as the route/info/selected-state color (`route`). "Ticket data" such as time, price, seat number and date is set in a monospaced typeface; trip cards are notched, dashed ticket stubs (`TicketCard`).
 
-- Renkler `app/globals.css` içinde CSS değişkenidir ve açık/koyu tema için iki kez tanımlanır. Bileşenler sabit renk kodu yazmaz; `bg-surface`, `text-muted`, `border-line`, `bg-route-soft` gibi Tailwind sınıflarını kullanır.
-- Yazı tipleri: Instrument Sans (gövde, `font-sans`), Bricolage Grotesque (başlık, `font-display`), JetBrains Mono (bilet verisi, `font-mono`).
-- Tema `<html data-theme>` ile seçilir; tercih `localStorage`'da durur, ilk boyamadan önce satır içi betikle uygulanır (parlama olmaz).
+- Colors are CSS variables in `app/globals.css`, defined twice for the light and dark themes. Components do not hardcode color values; they use Tailwind classes such as `bg-surface`, `text-muted`, `border-line`, `bg-route-soft`.
+- Typefaces: Instrument Sans (body, `font-sans`), Bricolage Grotesque (headings, `font-display`), JetBrains Mono (ticket data, `font-mono`).
+- The theme is selected with `<html data-theme>`; the preference is kept in `localStorage` and applied by an inline script before first paint (no flash).
 
-## API istemci katmanı (`lib/api/`)
+## API client layer (`lib/api/`)
 
 ```
-client.ts        api.get/post/put/delete, Authorization başlığı, belirteç yenileme (tek çağrı),
-                 newIdempotencyKey(), sahte katmana yönlendirme
-errors.ts        ApiError: ProblemDetails ve ağ hatalarının tek tipi (kind, status, code, fieldErrors);
-                 toFormErrors: hatayı form alanlarına ve genel uyarıya dağıtır
-types.ts         Dto<"...">: üretilen şemadan tel biçimi; Paged<T>, Role ve ortak tipler
-tokens.ts        Belirteç deposu
-reachability.ts  "API'ye ulaşılıyor mu" durumu
-auth.ts  trips.ts  reservations.ts  assistant.ts  admin.ts  reports.ts  system.ts   (alan dosyaları)
-mock/            Sahte veri katmanı
-generated/       npm run gen:api çıktısı
+client.ts        api.get/post/put/delete, Authorization header, token refresh (single call),
+                 newIdempotencyKey(), routing to the mock layer
+errors.ts        ApiError: one type for ProblemDetails and network errors (kind, status, code, fieldErrors);
+                 toFormErrors: distributes an error over form fields and the general notice
+types.ts         Dto<"...">: wire shape from the generated schema; Paged<T>, Role and shared types
+tokens.ts        Token store
+reachability.ts  "Is the API reachable" state
+auth.ts  trips.ts  reservations.ts  assistant.ts  admin.ts  reports.ts  system.ts   (domain files)
+index.ts         Public entry point: re-exports the client, errors, types and domain files
+mock/            Mock data layer
+generated/       Output of npm run gen:api
 ```
 
-Sayfalar ve bileşenler yalnızca `@/lib/api`'den içe aktarır ve asla doğrudan `fetch` çağırmaz:
+Pages and components import only from `@/lib/api` and never call `fetch` directly:
 
 ```ts
 import { ApiError, searchTrips } from "@/lib/api";
@@ -157,78 +174,78 @@ import { ApiError, searchTrips } from "@/lib/api";
 try {
   const page = await searchTrips({ origin: "İzmir", destination: "Ankara", date: "2026-12-27" });
 } catch (err) {
-  if (err instanceof ApiError && err.kind === "network") { /* API kapalı */ }
+  if (err instanceof ApiError && err.kind === "network") { /* API is down */ }
 }
 ```
 
-Bileşen içinde GET istekleri için `useApiQuery(key, fetcher)` kullanılır; yükleniyor/hata/veri durumlarını ve `reload` işlevini döndürür, anahtar değişince önceki isteği iptal eder.
+Inside a component, GET requests use `useApiQuery(key, fetcher)`; it returns the loading/error/data states and a `reload` function, and aborts the previous request when the key changes.
 
-**Belirteç yenileme.** Erişim belirteci 15 dakikalıktır; yenileme belirteci tek kullanımlıktır ve her yenilemede değişir. API eski bir yenileme belirtecinin ikinci kez kullanılmasını saldırı sayar ve kullanıcının **tüm** oturumlarını kapatır. Bu yüzden istemci yenilemeyi üç yerde tekilleştirir:
+**Token refresh.** The access token lasts 15 minutes; the refresh token is single-use and changes on every refresh. The API treats a second use of an old refresh token as an attack and closes **all** of the user's sessions. So the client deduplicates refreshes in three places:
 
-- Süresi dolmuş (ya da dolmak üzere olan) belirteçle istek atmaz; önce yeniler. Yine de 401 gelirse **bir kez** yeniler ve isteği yeniden dener.
-- Aynı sekmede eşzamanlı istekler tek bir `POST /api/auth/refresh` çağrısını paylaşır (`refreshInFlight`).
-- Sekmeler arasında Web Locks kilidi (`navigator.locks`) yenilemeleri sıraya dizer; sırası gelen sekme depodaki güncel belirteci okur.
+- It does not send a request with an expired (or about to expire) token; it refreshes first. If a 401 still comes back it refreshes **once** and retries the request.
+- Concurrent requests in the same tab share a single `POST /api/auth/refresh` call (`refreshInFlight`).
+- Across tabs, a Web Locks lock (`navigator.locks`) queues the refreshes; the tab whose turn comes reads the current token from storage.
 
-Yenileme 400/401 ile reddedilirse belirteçler silinir ve oturum sağlayıcısı anonim duruma geçer. Ağ hatası, 429 ve 5xx geçici sayılır: belirteç korunur.
+If the refresh is rejected with 400/401, the tokens are deleted and the session provider becomes anonymous. A network error, 429 and 5xx count as transient: the token is kept.
 
-**Hata gösterimi.** API hataları `ProblemDetails` döndürür: `detail` Türkçe açıklama, `code` makinece okunur kod (`auth.invalid_credentials`, `auth.email_taken`, `trip.not_found`, `validation.failed`), doğrulama hatalarında `errors` (camelCase alan adı -> mesajlar). `ApiError.message` önce `detail`'i, yoksa türe göre Türkçe varsayılanı kullanır (`title` çerçevenin İngilizce durum adı olabilir). Formlar `toFormErrors(err, alanlar)` ile alan hatalarını alanın altına, gerisini genel uyarıya yazar; liste ekranları `ErrorState` ile alan mesajlarını listeler.
+**Error display.** API errors return `ProblemDetails`: `detail` is a Turkish explanation, `code` is a machine-readable code (`auth.invalid_credentials`, `auth.email_taken`, `trip.not_found`, `validation.failed`), and validation errors carry `errors` (camelCase field name -> messages). `ApiError.message` uses `detail` first, otherwise the Turkish default for the error kind (`title` may be the framework's English status name). Forms use `toFormErrors(err, fields)` to put field errors under their fields and the rest in the general notice; list screens list the field messages with `ErrorState`.
 
-**Idempotency.** `payReservation(id, body, key)` anahtarı zorunlu ister. Anahtar kullanıcının niyeti başına bir kez `newIdempotencyKey()` ile üretilir ve yeniden denemelerde aynı anahtar gönderilir.
+**Idempotency.** `payReservation(id, body, key)` requires the key. The key is generated once per user intent with `newIdempotencyKey()` and the same key is sent on retries.
 
-### API tipleri
+### API types
 
-Sözleşmenin tek kaynağı çalışan API'nin OpenAPI belgesidir. API ayaktayken:
+The single source of the contract is the running API's OpenAPI document. With the API up:
 
 ```powershell
 npm run gen:api
 ```
 
-Bu komut `http://localhost:5080/openapi/v1.json` belgesinden `lib/api/generated/schema.d.ts` üretir (`openapi-typescript`); dosya repoya eklenir ki CI API olmadan derleyebilsin. Bütün alan dosyalarındaki tipler, enum'lar ve hata gövdesi (`ProblemDetails`: `code`, `traceId`) dahil, şemadan türetilir: `export type Reservation = Dto<"ReservationDto">`. API'de bir alan değişirse `gen:api` sonrası tip denetimi kırılır.
+This command generates `lib/api/generated/schema.d.ts` from the `http://localhost:5080/openapi/v1.json` document (`openapi-typescript`); the file is committed so CI can build without the API. The types in all domain files, including enums and the error body (`ProblemDetails`: `code`, `traceId`), are derived from the schema: `export type Reservation = Dto<"ReservationDto">`. If a field changes in the API, the typecheck breaks after `gen:api`.
 
-Belge tel üstündeki JSON'dan birkaç yerde sapar; bunlar elle düzeltilir:
+The document deviates from the JSON on the wire in a few places; these are fixed by hand:
 
-| Belgede | Gerçekte | Düzeltme |
+| In the document | In reality | Fix |
 |---|---|---|
-| Sayılar `number \| string` | JSON'da her zaman sayı | `Wire<T>` (`types.ts`) birleşimi `number`'a indirir |
-| `TimeWindow` büyük harfle (`"Evening"`) | Sorgu dizesinde harf büyüklüğüne bakılmaz; arayüz adresleri küçük harf kullanır | `trips.ts` içinde elle yazılmış birleşim |
-| Asistan mesajında `role: string`, araç çağrısında `arguments: JsonElement` | `"user"` / `"assistant"`; düz JSON nesnesi | `assistant.ts` içinde daraltılır |
-| `roles: string[]`, `busLayout: string` | Üç rol; `"2+1"` / `"2+2"` | `auth.ts` ve `trips.ts` içinde daraltılır |
+| Numbers are `number \| string` | Always a number in the JSON | `Wire<T>` (`types.ts`) reduces the union to `number` |
+| `TimeWindow` capitalized (`"Evening"`) | Case is ignored in the query string; the UI's URLs use lowercase | A hand-written union in `trips.ts` |
+| `role: string` on an assistant message, `arguments: JsonElement` on a tool call | `"user"` / `"assistant"`; a plain JSON object | Narrowed in `assistant.ts` |
+| `roles: string[]`, `busLayout: string` | Three roles; `"2+1"` / `"2+2"` | Narrowed in `auth.ts` and `trips.ts` |
 
-## Oturum ve belirteçler
+## Session and tokens
 
-API farklı bir kökende (`:5080`) çalışır ve kimliği `Authorization: Bearer <jwt>` başlığıyla ister; giriş yanıtı erişim ve yenileme belirtecini JSON gövdesinde döndürür (çerez yazmaz). Bu sözleşmede belirteçleri tarayıcı JavaScript'i taşımak zorundadır.
+The API runs on a different origin (`:5080`) and expects the identity in an `Authorization: Bearer <jwt>` header; the login response returns the access and refresh tokens in the JSON body (it sets no cookie). Under this contract the browser's JavaScript has to carry the tokens.
 
-| Belirteç | Nerede | Neden |
+| Token | Where | Why |
 |---|---|---|
-| Erişim (JWT, 15 dk) | Bellek + `sessionStorage` | Sekmeye özeldir, sekme kapanınca silinir. Yalnızca bellekte dursaydı her sayfa yenilemesi bir yenileme belirteci harcardı (aşağıda) |
-| Yenileme (tek kullanımlık) | `localStorage` | Oturum sekme kapanınca da sürsün ve sekmeler arasında paylaşılsın |
+| Access (JWT, 15 min) | Memory + `sessionStorage` | It is per tab and deleted when the tab closes. If it lived only in memory, every page reload would spend a refresh token (see below) |
+| Refresh (single-use) | `localStorage` | So the session survives closing the tab and is shared across tabs |
 
-**Neden erişim belirteci `sessionStorage`'da.** Yenileme belirteci tek kullanımlıktır ve API eski belirtecin yeniden kullanımında tüm oturumları kapatır. Yanıtı tarayıcıya ulaşmadan kesilen bir yenileme (ör. sayfa yüklenirken yeniden yenilemek) belirteci sunucuda harcanmış, tarayıcıda eski bırakır; sonraki açılış oturumu düşürür. Erişim belirteci sayfa yenilemesinden sağ çıkınca açılışta yenileme gerekmez (`GET /api/auth/me` yeter) ve bu pencere 15 dakikada bire iner.
+**Why the access token is in `sessionStorage`.** The refresh token is single-use and the API closes all sessions when an old token is reused. A refresh whose response is cut off before it reaches the browser (for example reloading again while the page is loading) leaves the token spent on the server but stale in the browser; the next load drops the session. Because the access token survives a page reload, no refresh is needed on load (`GET /api/auth/me` is enough) and this window shrinks to once every 15 minutes.
 
-**Ödünleşim.** İki depoyu da sayfada çalışan her betik okuyabilir; bir XSS açığı belirteçleri çalabilir. Bunu sınırlayanlar: sayfada üçüncü taraf betik yok, React çıktıyı kaçışlar, erişim belirteci kısa ömürlü, yenileme belirteci tek kullanımlık ve çalınıp kullanılırsa API bunu yeniden kullanımdan fark edip oturumları kapatır, çıkışta sunucuda iptal edilir (`/api/auth/logout`). Daha güvenli seçenek yenileme belirtecini `HttpOnly; Secure; SameSite` çerezde tutmaktır; bu, API'nin çerez yazmasını (ve CORS'ta `credentials` iznini) ya da arayüzün önüne bir BFF katmanı (Next.js route handler) koymayı gerektirir, yani bir API sözleşmesi kararıdır. O yöne gidilirse yalnızca `lib/api/tokens.ts` ve `client.ts` içindeki yenileme değişir.
+**Trade-off.** Any script running on the page can read both stores; an XSS hole could steal the tokens. What limits this: there are no third-party scripts on the page, React escapes its output, the access token is short-lived, the refresh token is single-use and if it is stolen and used the API notices the reuse and closes the sessions, and it is revoked on the server at sign-out (`/api/auth/logout`). The safer option is to keep the refresh token in an `HttpOnly; Secure; SameSite` cookie; that requires the API to set a cookie (and to allow `credentials` in CORS) or a BFF layer (a Next.js route handler) in front of the web client, so it is an API contract decision. If the project goes that way, only `lib/api/tokens.ts` and the refresh logic in `client.ts` change.
 
-Başka bir sekmede çıkış yapılırsa (`storage` olayı) bu sekme de anonim duruma geçer.
+If the user signs out in another tab (the `storage` event), this tab becomes anonymous as well.
 
-Bunun bir sonucu: **rota koruması istemci tarafındadır** (`components/shell/RouteGuard.tsx`), çünkü sunucu (Next.js) belirteci göremez. Koruma bir arayüz kolaylığıdır; asıl yetki denetimi her istekte API'dedir.
+One consequence: **the route guard is client-side** (`components/shell/RouteGuard.tsx`), because the server (Next.js) cannot see the token. The guard is a UI convenience; the real authorization check is in the API on every request.
 
-## Yeni sayfa eklemek
+## Adding a new page
 
-1. `lib/nav.ts` içindeki `ROUTES` dizisine **bir satır** ekleyin:
+1. Add **one entry** to the `ROUTES` array in `lib/nav.ts`:
    ```ts
    { href: "/reports", label: "Raporlar", access: ["CompanyAdmin", "Admin"], icon: "chart" },
    ```
-   - `access`: `"public"`, `"guest"` (yalnızca giriş yapmamış), `"auth"` (giriş gerekir) ya da rol dizisi.
-   - `icon` verilirse öğe üst gezinmede görünür; yalnızca koruma kuralı istiyorsanız `nav: false`.
-   - Alt yollar üst satırın kuralını devralır (`/admin` satırı `/admin/trips/42`'yi de korur).
-2. `app/reports/page.tsx` dosyasını oluşturun; görünümü `components/reports/` altında kendi klasörünüze yazın.
+   - `access`: `"public"`, `"guest"` (signed-out users only), `"auth"` (sign-in required) or an array of roles.
+   - If `icon` is set the item appears in the top navigation; if you only want the guard rule, set `nav: false`.
+   - Sub-paths inherit the rule of the parent entry (the `/admin` entry also guards `/admin/trips/42`).
+2. Create `app/reports/page.tsx`; write the view in its own folder under `components/reports/`.
 
-Kabuk, gezinme ve rota koruması başka hiçbir dosyaya dokunmadan çalışır. Başka satırları yeniden sıralamayın ya da biçimlendirmeyin; paralel çalışan oturumlar aynı dosyaya satır ekler.
+The shell, the navigation and the route guard work without touching any other file. Do not reorder or reformat the other entries, so that changes made in parallel to this file merge cleanly.
 
-Sayfa iskeleti için `Page` (`components/shell`), durumlar için `SkeletonList`, `ErrorState`, `EmptyState` hazırdır. `useSearchParams` kullanan bir istemci bileşenini sayfada `<Suspense>` ile sarın (bkz. `app/trips/page.tsx`).
+For the page skeleton there is `Page` (`components/shell`); for states there are `SkeletonList`, `ErrorState` and `EmptyState`. Wrap a client component that uses `useSearchParams` in `<Suspense>` on the page (see `app/trips/page.tsx`).
 
-## Yeni API alanı eklemek
+## Adding a new API domain
 
-1. `lib/api/<alan>.ts` dosyasını açın; tipleri ve `api.get/post/...` çağıran işlevleri yazın:
+1. Create `lib/api/<domain>.ts`; write the types and the functions that call `api.get/post/...`:
    ```ts
    import { api } from "./client";
    import type { Paged, PageQuery } from "./types";
@@ -239,11 +256,9 @@ Sayfa iskeleti için `Page` (`components/shell`), durumlar için `SkeletonList`,
      return api.get<Paged<Coupon>>("/api/coupons", { query, signal });
    }
    ```
-2. `lib/api/index.ts` içine `export * from "./<alan>";` satırını ekleyin.
-3. (İsteğe bağlı) Sahte kipte de çalışsın isterseniz `lib/api/mock/index.ts` içindeki `ROUTES` dizisine bir satır ekleyin.
-
-Var olan alan dosyaları (`reservations.ts`, `assistant.ts`, `admin.ts`, `reports.ts`) dalga 3 oturumlarına aittir; her oturum yalnızca kendi dosyasını düzenler.
+2. Add an `export * from "./<domain>";` line to `lib/api/index.ts`.
+3. (Optional) If you want it to work in mock mode too, add an entry to the `ROUTES` array in `lib/api/mock/index.ts`.
 
 ## CI
 
-`.github/workflows/ci.yml`: `npm ci`, lint, tip denetimi ve build. API'ye ihtiyaç duymaz.
+`.github/workflows/ci.yml`: `npm ci`, lint, typecheck and build. It does not need the API.

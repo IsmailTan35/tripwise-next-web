@@ -1,7 +1,7 @@
 /**
- * Küçük form doğrulama yardımcıları. Bağımlılık eklememek için elle yazıldı;
- * kurallar API'deki FluentValidation kurallarının arayüzdeki ön denetimidir,
- * kesin karar her zaman sunucudadır (400 ProblemDetails -> alan hataları, bkz. toFormErrors).
+ * Small form validation helpers. Hand-written to avoid adding a dependency;
+ * the rules are a UI-side pre-check of the API's FluentValidation rules,
+ * the final say is always the server's (400 ProblemDetails -> field errors, see toFormErrors).
  */
 
 export type Rule<T> = (value: T) => string | null;
@@ -22,7 +22,7 @@ export const minLength =
   (value) =>
     value.length >= length ? null : message;
 
-/** API'deki kuralla aynı (AuthValidators): en az 8 karakter; büyük harf, küçük harf ve rakam. */
+/** Same as the API rule (AuthValidators): at least 8 characters; an uppercase letter, a lowercase letter and a digit. */
 export const password = (): Rule<string> => (value) => {
   if (value.length < 8) return "Parola en az 8 karakter olmalı";
   if (!/\p{Ll}/u.test(value) || !/\p{Lu}/u.test(value)) {
@@ -32,7 +32,7 @@ export const password = (): Rule<string> => (value) => {
   return null;
 };
 
-/** İlk başarısız kuralın mesajını döndürür. */
+/** Returns the message of the first failing rule. */
 export function check<T>(value: T, ...rules: Rule<T>[]): string | null {
   for (const rule of rules) {
     const message = rule(value);
@@ -41,7 +41,7 @@ export function check<T>(value: T, ...rules: Rule<T>[]): string | null {
   return null;
 }
 
-/** null olmayan hataları toplar; hata yoksa boş nesne döner. */
+/** Collects the non-null errors; returns an empty object if there are none. */
 export function collectErrors<K extends string>(
   entries: Record<K, string | null>,
 ): FieldErrors<K> {

@@ -44,7 +44,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-/** Kesinti ve iade dökümü; iptal onayında ve iptal sonrasında ortak. */
+/** Deduction and refund breakdown; shared by the cancellation confirmation and the post-cancellation view. */
 function RefundBreakdown({ quote }: { quote: RefundQuote }) {
   return (
     <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-sm">
@@ -66,8 +66,8 @@ function RefundBreakdown({ quote }: { quote: RefundQuote }) {
 }
 
 /**
- * İptal penceresi. Açılınca `GET /cancellation-quote` ile kesinti ve iade
- * tutarı sorulur; kullanıcı bu tutarı görüp onaylamadan iptal isteği gitmez.
+ * Cancellation dialog. When it opens, the deduction and refund amount are fetched with
+ * `GET /cancellation-quote`; no cancel request is sent until the user has seen and confirmed that amount.
  */
 function CancelDialog({
   reservation,
@@ -101,7 +101,7 @@ function CancelDialog({
       onCancelled(result.reservation, result.refund);
     } catch (err) {
       setError(errorMessage(err));
-      // Koşullar değişmiş olabilir (ör. kalkışa kalan süre eşiği geçti): teklifi yenile.
+      // The conditions may have changed (e.g. the time to departure crossed a threshold): refresh the quote.
       quote.reload();
     } finally {
       setSubmitting(false);
@@ -168,8 +168,8 @@ function CancelDialog({
 }
 
 /**
- * Bilet ayrıntısı: PNR, bilet numaraları, yolcular ve iptal.
- * `?paid=1` ile gelinirse (ödeme sonrası) başarı bildirimi gösterilir.
+ * Ticket detail: PNR, ticket numbers, passengers and cancellation.
+ * When reached with `?paid=1` (after payment) a success notice is shown.
  */
 export function TicketDetail() {
   const { id } = useParams<{ id: string }>();
@@ -186,7 +186,7 @@ export function TicketDetail() {
     cancelled && cancelled.reservation.id === id ? cancelled.reservation : query.data;
   const holding = reservation ? isHolding(reservation.status) : false;
   const secondsLeft = useSecondsUntil(holding ? reservation?.expiresAt : null);
-  // Kalkmış seferin bileti iptal edilemez; düğme hiç gösterilmez (kesin denetim API'dedir).
+  // A ticket for a departed trip cannot be cancelled; the button is not shown at all (the definitive check is in the API).
   const departed = useSecondsUntil(reservation?.trip.departureAt) === 0;
 
   if (query.error && !reservation) {

@@ -11,9 +11,9 @@ const PLACEMENTS = {
 } as const;
 
 /**
- * Yerel <dialog> üzerine kurulu modal pencere. Odak tuzağı ve Esc tarayıcıdan
- * gelir; arka plana tıklamak da kapatır. `placement="right"` yan panel,
- * `"left"` açılır menü olarak kullanılır.
+ * Modal window built on the native <dialog>. The focus trap and Esc come from the
+ * browser; clicking the backdrop closes it too. `placement="right"` is used as a side panel,
+ * `"left"` as a drawer menu.
  */
 export function Dialog({
   open,
@@ -32,7 +32,7 @@ export function Dialog({
   description?: ReactNode;
   footer?: ReactNode;
   placement?: keyof typeof PLACEMENTS;
-  /** Başlık çubuğunu gizler; başlık yine aria-label olarak okunur. */
+  /** Hides the title bar; the title is still read as the aria-label. */
   hideHeader?: boolean;
   className?: string;
   children: ReactNode;

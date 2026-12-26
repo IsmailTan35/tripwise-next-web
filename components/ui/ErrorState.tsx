@@ -5,8 +5,8 @@ import { Button } from "./Button";
 import { EmptyState } from "./EmptyState";
 
 /**
- * Bir isteğin hatasını gösterir. Ağ hatasını (API'ye ulaşılamıyor) diğer
- * hatalardan ayırır; `onRetry` verilirse "Yeniden dene" düğmesi çıkar.
+ * Shows the error of a request. It tells a network error (API unreachable) apart
+ * from other errors; if `onRetry` is given a "Yeniden dene" button appears.
  */
 export function ErrorState({
   error,
@@ -41,8 +41,8 @@ export function ErrorState({
     );
   }
 
-  // Doğrulama hatası (400 ProblemDetails): sunucunun alan bazındaki mesajları listelenir.
-  // Aynı istek yinelenince aynı sonucu vereceği için "Yeniden dene" gösterilmez.
+  // Validation error (400 ProblemDetails): the server's per-field messages are listed.
+  // "Yeniden dene" is not shown because repeating the same request would give the same result.
   if (error instanceof ApiError && error.kind === "validation") {
     const messages = Object.entries(error.fieldErrors);
     return (

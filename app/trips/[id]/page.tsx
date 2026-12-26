@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Koltuk seçimi" };
 
 export default function TripDetailPage() {
   return (
-    // Koltuk seçimi URL'de yaşar (?seats=); useSearchParams kullanan bileşen Suspense sınırı ister.
+    // The seat selection lives in the URL (?seats=); a component using useSearchParams needs a Suspense boundary.
     <Suspense fallback={null}>
       <TripDetailView />
     </Suspense>

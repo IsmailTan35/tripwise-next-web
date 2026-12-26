@@ -1,0 +1,178 @@
+# tripwise-next-web
+
+TripWise'ın arayüzü: otobüs seferi arama, koltuk seçimi, (yakında) rezervasyon, AI seyahat asistanı ve firma yönetimi. Next.js 16 (App Router), React 19, TypeScript (strict), Tailwind CSS 4.
+
+API ayrı bir repodadır (`tripwise-api`, .NET 10) ve `http://localhost:5080` adresinde çalışır. Arayüz **3100** portunu kullanır.
+
+## Çalıştırma
+
+Gereken: Node 22.
+
+```powershell
+npm install
+Copy-Item .env.example .env.local
+npm run dev
+```
+
+Arayüz `http://localhost:3100` adresinde açılır.
+
+| Komut | Ne yapar |
+|---|---|
+| `npm run dev` | Geliştirme sunucusu (3100) |
+| `npm run build` | Üretim derlemesi (`.next/standalone`) |
+| `npm run start` | Derlenmiş uygulamayı 3100'de çalıştırır |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | Rota tiplerini üretir ve `tsc --noEmit` çalıştırır |
+| `npm run gen:api` | API'nin OpenAPI belgesinden TypeScript tipleri üretir (aşağıda) |
+
+### Ortam değişkenleri
+
+| Değişken | Varsayılan | Açıklama |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | `http://localhost:5080` | API'nin tarayıcıdan erişilen adresi |
+| `NEXT_PUBLIC_API_MOCK` | boş | `1` ise istekler API yerine sahte veri katmanına gider |
+
+İkisi de `NEXT_PUBLIC_` olduğu için **derleme sırasında** pakete gömülür; değiştirince sunucuyu yeniden başlatın (Docker'da `--build-arg`).
+
+### API olmadan çalışma (sahte veri kipi)
+
+`.env.local` içine `NEXT_PUBLIC_API_MOCK=1` yazın ya da tek seferlik:
+
+```powershell
+$env:NEXT_PUBLIC_API_MOCK = "1"; npm run dev
+```
+
+Sahte katman (`lib/api/mock/`) istemci katmanının **arkasında** durur: `fetch` yerine geçer ve gerçek `Response` döndürür. Sayfalar, oturum sağlayıcısı, 401 yenilemesi ve hata çevirisi farkı bilmez. Kapsamı: sağlık, giriş/kayıt/yenileme/çıkış/`me`, duraklar, firmalar, sefer arama, sefer ayrıntısı, koltuk listesi. Diğer uç noktalar 404 `ProblemDetails` döner. Veri, ROADMAP'teki örnek evrene uyar (üç firma, sekiz şehir, 30 günlük sefer, İzmir–Ankara'da her akşam 500 TL altı bir sefer) ve sabit tohumla üretildiği için her yüklemede aynıdır.
+
+Deneme hesapları (yalnızca sahte kipte; giriş sayfası tek tıkla doldurur): `yolcu@tripwise.test`, `firma@tripwise.test`, `admin@tripwise.test`. Parola `lib/api/mock/data.ts` içindeki `MOCK_PASSWORD` sabitidir.
+
+Sahte kip kapalıyken API'ye ulaşılamazsa sayfalar çökmez: kabukta kırmızı bir "API'ye ulaşılamıyor" şeridi, veri bekleyen bölümde de aynı başlıkta bir hata durumu ve "Yeniden dene" düğmesi görünür. API geri gelince şerit kendiliğinden kalkar.
+
+### Docker
+
+```powershell
+docker build -t tripwise-next-web .
+docker run --rm -p 3100:3100 tripwise-next-web
+```
+
+Çok aşamalı derleme, `output: "standalone"` çıktısını `node:22-slim` üzerinde `node` kullanıcısıyla çalıştırır. Compose tanımı bu repoda değil, `tripwise-api/docker-compose.yml` içindedir.
+
+## Klasör yapısı
+
+```
+app/                      Rotalar. Sayfa dosyaları incedir: başlık + ilgili görünüm bileşeni.
+  layout.tsx              Yazı tipleri, tema betiği, AppShell
+  globals.css             Tasarım belirteçleri (renk, yazı, boşluk, köşe) ve .ticket-* stilleri
+  page.tsx                Ana sayfa: sefer arama formu
+  trips/                  Sonuç listesi (/trips?origin=..) ve koltuk seçimi (/trips/[id])
+  login/ register/        Giriş ve kayıt
+  tickets/ assistant/ admin/   Yer tutucu sayfalar (dalga 3)
+components/
+  ui/                     Ortak bileşenler: Button, Field/Input/Select, DatePicker, Card/TicketCard,
+                          Badge, Table, Pagination, Dialog, Toast, EmptyState, ErrorState, Skeleton ...
+  shell/                  AppShell (üst gezinme), RouteGuard, UserMenu, ThemeToggle, ApiStatusBanner, Page
+  auth/                   LoginForm, RegisterForm
+  trips/                  SearchForm, TripResults, TripFilters, TripCard, SeatMap, TripDetailView
+  assistant/              Sohbet düzeninin görsel iskeleti (mesaj, araç çağrısı, kaynak, taslak kartı)
+lib/
+  nav.ts                  ROTA TABLOSU: gezinme öğeleri ve erişim kuralları tek yerde
+  api/                    Tipli API istemcisi (aşağıda)
+  auth/                   AuthProvider ve useAuth
+  hooks/                  useApiQuery (GET isteğini bileşene bağlar), useToday
+  format.ts               Saat/tarih (Europe/Istanbul), para, süre biçimleri
+  validation.ts           Form doğrulama yardımcıları
+  theme.ts, cities.ts, cn.ts
+```
+
+### Tasarım dili
+
+Görsel fikir basılı otobüs biletidir: sıcak kâğıt zemin, mürekkep rengi yazı, **kiremit** birincil eylem rengi (`accent`), **petrol** güzergâh/bilgi/seçili durum rengi (`route`). Saat, fiyat, koltuk numarası ve tarih gibi "bilet verisi" eş aralıklı yazı tipiyle basılır; sefer kartları çentikli, kesik çizgili bilet koçanıdır (`TicketCard`).
+
+- Renkler `app/globals.css` içinde CSS değişkenidir ve açık/koyu tema için iki kez tanımlanır. Bileşenler sabit renk kodu yazmaz; `bg-surface`, `text-muted`, `border-line`, `bg-route-soft` gibi Tailwind sınıflarını kullanır.
+- Yazı tipleri: Instrument Sans (gövde, `font-sans`), Bricolage Grotesque (başlık, `font-display`), JetBrains Mono (bilet verisi, `font-mono`).
+- Tema `<html data-theme>` ile seçilir; tercih `localStorage`'da durur, ilk boyamadan önce satır içi betikle uygulanır (parlama olmaz).
+
+## API istemci katmanı (`lib/api/`)
+
+```
+client.ts        api.get/post/put/delete, Authorization başlığı, 401'de tek seferlik yenileme,
+                 newIdempotencyKey(), sahte katmana yönlendirme
+errors.ts        ApiError: ProblemDetails ve ağ hatalarının tek tipi (kind, status, fieldErrors)
+types.ts         Paged<T>, Role ve ortak tipler
+tokens.ts        Belirteç deposu
+reachability.ts  "API'ye ulaşılıyor mu" durumu
+auth.ts  trips.ts  reservations.ts  assistant.ts  admin.ts  reports.ts  system.ts   (alan dosyaları)
+mock/            Sahte veri katmanı
+generated/       npm run gen:api çıktısı
+```
+
+Sayfalar ve bileşenler yalnızca `@/lib/api`'den içe aktarır ve asla doğrudan `fetch` çağırmaz:
+
+```ts
+import { ApiError, searchTrips } from "@/lib/api";
+
+try {
+  const page = await searchTrips({ origin: "İzmir", destination: "Ankara", date: "2026-12-27" });
+} catch (err) {
+  if (err instanceof ApiError && err.kind === "network") { /* API kapalı */ }
+}
+```
+
+Bileşen içinde GET istekleri için `useApiQuery(key, fetcher)` kullanılır; yükleniyor/hata/veri durumlarını ve `reload` işlevini döndürür, anahtar değişince önceki isteği iptal eder.
+
+**401 ve yenileme.** Bir istek 401 dönerse istemci yenileme belirteciyle `POST /api/auth/refresh` çağırır ve isteği bir kez yeniden dener. Aynı anda gelen birden çok 401 tek bir yenileme isteğini paylaşır. Yenileme reddedilirse belirteçler silinir ve oturum sağlayıcısı anonim duruma geçer.
+
+**Idempotency.** `payReservation(id, body, key)` anahtarı zorunlu ister. Anahtar kullanıcının niyeti başına bir kez `newIdempotencyKey()` ile üretilir ve yeniden denemelerde aynı anahtar gönderilir.
+
+### API tipleri
+
+`lib/api/*.ts` içindeki DTO tipleri ROADMAP'teki uç nokta **ön taslağına** göre elle yazıldı. API ayağa kalkınca:
+
+```powershell
+npm run gen:api
+```
+
+Bu komut `http://localhost:5080/openapi/v1.json` belgesinden `lib/api/generated/schema.d.ts` üretir (`openapi-typescript`). Sonrasında alan dosyalarındaki elle yazılmış tipler şemadaki karşılıklarıyla değiştirilir, örneğin `export type TripSummary = components["schemas"]["TripSummaryDto"]`. İşlev imzaları aynı kaldığı için sayfalar etkilenmez; alan adı farkları derleme hatası olarak ortaya çıkar.
+
+## Oturum ve belirteçler
+
+API farklı bir kökende (`:5080`) çalışır ve kimliği `Authorization: Bearer <jwt>` başlığıyla ister; giriş yanıtı erişim ve yenileme belirtecini JSON gövdesinde döndürür. Bu sözleşmede belirteçleri tarayıcı JavaScript'i taşımak zorundadır. **Erişim belirteci yalnızca bellekte** (bir modül değişkeninde) tutulur: kalıcı depoya hiç yazılmaz, ömrü kısadır, sayfa yenilenince kaybolur. **Yenileme belirteci `localStorage`'da** tutulur ki oturum sayfa yenilemesinden ve sekme kapanmasından sonra sürsün; sayfa açılışında bu belirteçle yeni bir erişim belirteci alınır. Ödünleşim açıktır: `localStorage`'ı sayfada çalışan her betik okuyabilir, yani bir XSS açığı yenileme belirtecini çalabilir. Bunu sınırlayanlar: sayfada üçüncü taraf betik yok, React çıktıyı kaçışlar, uzun ömürlü belirteç tek bir anahtarda durur ve sunucuda iptal edilebilir (`/api/auth/logout`); API her yenilemede yeni bir yenileme belirteci verirse (rotation) istemci onu kendiliğinden saklar. Daha güvenli seçenek yenileme belirtecini `HttpOnly; Secure; SameSite` çerezde tutmaktır; bu, API'nin çerez yazmasını (ve CORS'ta `credentials` iznini) ya da arayüzün önüne bir BFF katmanı koymayı gerektirir, yani bir API sözleşmesi kararıdır. Sözleşme o yöne değişirse yalnızca `lib/api/tokens.ts` ve `client.ts` içindeki `refreshSession` değişir.
+
+Bunun bir sonucu: **rota koruması istemci tarafındadır** (`components/shell/RouteGuard.tsx`), çünkü sunucu (Next.js) belirteci göremez. Koruma bir arayüz kolaylığıdır; asıl yetki denetimi her istekte API'dedir.
+
+## Yeni sayfa eklemek
+
+1. `lib/nav.ts` içindeki `ROUTES` dizisine **bir satır** ekleyin:
+   ```ts
+   { href: "/reports", label: "Raporlar", access: ["CompanyAdmin", "Admin"], icon: "chart" },
+   ```
+   - `access`: `"public"`, `"guest"` (yalnızca giriş yapmamış), `"auth"` (giriş gerekir) ya da rol dizisi.
+   - `icon` verilirse öğe üst gezinmede görünür; yalnızca koruma kuralı istiyorsanız `nav: false`.
+   - Alt yollar üst satırın kuralını devralır (`/admin` satırı `/admin/trips/42`'yi de korur).
+2. `app/reports/page.tsx` dosyasını oluşturun; görünümü `components/reports/` altında kendi klasörünüze yazın.
+
+Kabuk, gezinme ve rota koruması başka hiçbir dosyaya dokunmadan çalışır. Başka satırları yeniden sıralamayın ya da biçimlendirmeyin; paralel çalışan oturumlar aynı dosyaya satır ekler.
+
+Sayfa iskeleti için `Page` (`components/shell`), durumlar için `SkeletonList`, `ErrorState`, `EmptyState` hazırdır. `useSearchParams` kullanan bir istemci bileşenini sayfada `<Suspense>` ile sarın (bkz. `app/trips/page.tsx`).
+
+## Yeni API alanı eklemek
+
+1. `lib/api/<alan>.ts` dosyasını açın; tipleri ve `api.get/post/...` çağıran işlevleri yazın:
+   ```ts
+   import { api } from "./client";
+   import type { Paged, PageQuery } from "./types";
+
+   export type Coupon = { id: string; code: string };
+
+   export function listCoupons(query: PageQuery = {}, signal?: AbortSignal) {
+     return api.get<Paged<Coupon>>("/api/coupons", { query, signal });
+   }
+   ```
+2. `lib/api/index.ts` içine `export * from "./<alan>";` satırını ekleyin.
+3. (İsteğe bağlı) Sahte kipte de çalışsın isterseniz `lib/api/mock/index.ts` içindeki `ROUTES` dizisine bir satır ekleyin.
+
+Var olan alan dosyaları (`reservations.ts`, `assistant.ts`, `admin.ts`, `reports.ts`) dalga 3 oturumlarına aittir; her oturum yalnızca kendi dosyasını düzenler.
+
+## CI
+
+`.github/workflows/ci.yml`: `npm ci`, lint, tip denetimi ve build. API'ye ihtiyaç duymaz.

@@ -1,0 +1,260 @@
+@import "tailwindcss";
+
+/*
+ * TripWise tasarım belirteçleri.
+ *
+ * Görsel fikir: basılı otobüs bileti. Sıcak kâğıt zemin, mürekkep rengi yazı,
+ * kiremit vurgu (eylem), petrol ikincil renk (güzergâh/bilgi); saat, fiyat,
+ * koltuk ve PNR gibi "bilet verisi" eş aralıklı yazı tipiyle basılır; kartlar
+ * bilet koçanı gibi çentikli ve kesik çizgilidir (.ticket-*).
+ *
+ * Sayfalar ve bileşenler sabit renk kodu yazmaz; buradaki değişkenlerden
+ * üretilen Tailwind sınıflarını kullanır (bg-surface, text-muted, border-line,
+ * text-accent, bg-route/10 ...). Tema <html data-theme="light|dark"> ile
+ * seçilir; özniteliği app/layout.tsx içindeki satır içi betik ilk boyamadan
+ * önce yazar (bkz. lib/theme.ts).
+ */
+:root {
+  color-scheme: light;
+  --bg: #f4f0e6; /* kâğıt */
+  --surface: #fffdf8; /* kart, bilet gövdesi */
+  --raised: #ebe5d6; /* üzerine gelme, pasif dolgu */
+  --line: #d8cfbc;
+  --fg: #1c2230; /* mürekkep */
+  --muted: #5f6470;
+  --accent: #c2401d; /* kiremit: birincil eylem */
+  --accent-fg: #ffffff;
+  --accent-soft: #f8e2d8;
+  --route: #0d5c66; /* petrol: güzergâh, bilgi, seçili durum */
+  --route-fg: #ffffff;
+  --route-soft: #d9ecee;
+  --ok: #1d7646;
+  --warn: #8f5d06;
+  --warn-soft: #fbedc9;
+  --danger: #b0261d;
+  --seat-free: #fffdf8;
+  --seat-taken: #ddd6c5;
+  --overlay: rgb(28 34 48 / 0.45);
+  --shadow: 0 10px 30px rgb(60 45 20 / 0.14);
+  --shadow-card: 0 1px 0 rgb(60 45 20 / 0.06), 0 2px 8px rgb(60 45 20 / 0.05);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #13161c;
+  --surface: #1b1f27;
+  --raised: #262b35;
+  --line: #353b47;
+  --fg: #ece8de;
+  --muted: #9ba1ad;
+  --accent: #ff7d57;
+  --accent-fg: #1d0c06;
+  --accent-soft: #3a211a;
+  --route: #62c6d1;
+  --route-fg: #06262a;
+  --route-soft: #17333a;
+  --ok: #62cf94;
+  --warn: #e5b450;
+  --warn-soft: #382c10;
+  --danger: #ff8176;
+  --seat-free: #232832;
+  --seat-taken: #3a404c;
+  --overlay: rgb(0 0 0 / 0.6);
+  --shadow: 0 10px 30px rgb(0 0 0 / 0.5);
+  --shadow-card: 0 1px 0 rgb(0 0 0 / 0.25), 0 2px 8px rgb(0 0 0 / 0.2);
+}
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  /* Renkler */
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-route: var(--route);
+  --color-route-fg: var(--route-fg);
+  --color-route-soft: var(--route-soft);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-seat-free: var(--seat-free);
+  --color-seat-taken: var(--seat-taken);
+  --color-overlay: var(--overlay);
+  --shadow-pop: var(--shadow);
+  --shadow-card: var(--shadow-card);
+
+  /* Yazı tipleri: gövde, başlık (display) ve bilet verisi (mono) */
+  --font-sans: var(--font-body), system-ui, "Segoe UI", sans-serif;
+  --font-display: var(--font-heading), var(--font-body), system-ui, sans-serif;
+  --font-mono: var(--font-data), ui-monospace, Consolas, monospace;
+}
+
+@theme {
+  /* Boşluk birimi: p-1 = 0.25rem, p-4 = 1rem ... */
+  --spacing: 0.25rem;
+
+  /* Yazı ölçeği */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 2.125rem;
+  --text-3xl: 2.375rem;
+  --text-3xl--line-height: 2.625rem;
+
+  /* Köşe yuvarlama */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+
+  --animate-toast-in: toast-in 180ms ease-out;
+  --animate-shimmer: shimmer 1.4s linear infinite;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+}
+
+button:not(:disabled),
+summary,
+label:has(input[type="checkbox"], input[type="radio"]) {
+  cursor: pointer;
+}
+
+/* Klavye odağı: tüm etkileşimli öğelerde aynı halka. */
+:focus-visible {
+  outline: 2px solid var(--route);
+  outline-offset: 2px;
+}
+
+dialog::backdrop {
+  background: var(--overlay);
+}
+
+/* Yerel tarih seçicinin takvim simgesi temaya uysun. */
+input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0.6;
+  cursor: pointer;
+}
+[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+}
+
+/*
+ * Bilet koçanı: .ticket iki parçadan oluşur (gövde + koçan). Aralarındaki
+ * kesik çizginin iki ucunda zeminle aynı renkte yarım daire çentik vardır.
+ * Koçan altta durur (yatay çizgi); .ticket-split ile sm ve üstünde sağa geçer
+ * (dikey çizgi).
+ */
+.ticket {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.ticket-body {
+  min-width: 0;
+  flex: 1;
+}
+.ticket-stub {
+  position: relative;
+  border-top: 1.5px dashed var(--line);
+}
+.ticket-stub::before,
+.ticket-stub::after {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  top: -9px;
+}
+/* Çentiğin kart dışında kalan yarısını gizlemek için dış yarı kırpılır. */
+.ticket-stub::before {
+  left: -9px;
+  clip-path: inset(0 0 0 50%);
+}
+.ticket-stub::after {
+  right: -9px;
+  clip-path: inset(0 50% 0 0);
+}
+@media (width >= 40rem) {
+  .ticket-split {
+    flex-direction: row;
+  }
+  .ticket-split > .ticket-stub {
+    border-top: 0;
+    border-left: 1.5px dashed var(--line);
+  }
+  .ticket-split > .ticket-stub::before,
+  .ticket-split > .ticket-stub::after {
+    left: -9px;
+    right: auto;
+  }
+  .ticket-split > .ticket-stub::before {
+    top: -9px;
+    clip-path: inset(50% 0 0 0);
+  }
+  .ticket-split > .ticket-stub::after {
+    top: auto;
+    bottom: -9px;
+    clip-path: inset(0 0 50% 0);
+  }
+}
+
+/* Yükleniyor iskeleti */
+.skeleton {
+  border-radius: var(--radius-md);
+  background: linear-gradient(90deg, var(--raised) 25%, var(--line) 50%, var(--raised) 75%);
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
